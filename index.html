@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form Input Plan dan Progres</title>
+<style>
+  :root{
+    --bg:#ffffff; --text:#1c2430; --muted:#6b7686; --line:#dde2ea;
+    --primary:#1F4E78; --primary-d:#173b5a; --accent:#2e75b6; --danger:#c0392b; --ok:#1e8e4e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--text);background:var(--bg)}
+  header{background:var(--primary);color:#fff;padding:18px 16px}
+  header h1{margin:0;font-size:18px}
+  header p{margin:4px 0 0;font-size:12px;opacity:.85}
+  main{max-width:860px;margin:0 auto;padding:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+  .card h2{margin:0 0 12px;font-size:15px;color:var(--primary)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .full{grid-column:1/-1}
+  label{display:block;font-weight:bold;font-size:12px;margin-bottom:4px}
+  label .req{color:var(--danger)}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;
+    font:inherit;background:#fff;color:var(--text)}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+  input[readonly],textarea[readonly]{background:#fff!important;color:#666!important;cursor:not-allowed}
+  textarea{resize:vertical;min-height:70px}
+  .hint{font-size:11px;color:var(--muted);margin-top:3px}
+  .pill{display:inline-block;background:#e8f0f8;color:var(--primary);border-radius:20px;padding:4px 10px;font-size:12px;font-weight:bold}
+  .calc{background:#f7f9fc;border:1px dashed var(--line);border-radius:8px;padding:10px;font-size:13px}
+  .calc b{color:var(--primary)}
+  .action{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fff}
+  .action .row{display:grid;grid-template-columns:1.3fr 1fr 1fr auto auto;gap:8px;align-items:end;margin-bottom:8px}
+  .chk{display:flex;align-items:center;gap:5px;font-weight:normal;font-size:12px;padding-bottom:9px;white-space:nowrap}
+  .chk input{width:auto}
+  button{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:9px 14px}
+  .btn-primary{background:var(--primary);color:#fff;font-weight:bold}
+  .btn-primary:hover{background:var(--primary-d)}
+  .btn-primary:disabled{opacity:.6;cursor:not-allowed}
+  .btn-light{background:#e8f0f8;color:var(--primary);font-weight:bold}
+  .btn-del{background:#fdecea;color:var(--danger);padding:9px 11px}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .thumb{position:relative;width:84px;height:84px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .thumb button{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.65);color:#fff;border-radius:50%;
+    width:20px;height:20px;padding:0;line-height:20px;font-size:12px}
+  .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  #msg{padding:12px;border-radius:8px;margin-bottom:14px;display:none;font-size:13px}
+  #msg.ok{display:block;background:#e6f5ec;color:var(--ok);border:1px solid #b9e2c9}
+  #msg.err{display:block;background:#fdecea;color:var(--danger);border:1px solid #f3c1bb}
+  #msg a{margin-left:10px;font-weight:bold;color:var(--primary)}
+
+  .custom-dropdown{position:relative;width:100%}
+  .custom-options{display:none;position:absolute;top:100%;left:0;right:0;z-index:100;background:#fff;
+    border:1px solid var(--line);border-radius:6px;max-height:200px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+  .custom-options.show{display:block}
+  .custom-options div{padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px}
+  .custom-options div:hover,.custom-options div:active,.custom-options div:focus{background:#e8f0f8;color:var(--primary);font-weight:bold;outline:none}
+  .custom-dropdown input{cursor:text}
+
+  @media(max-width:620px){
+    .grid{grid-template-columns:1fr}
+    .action .row{grid-template-columns:1fr 1fr}
+    .action .row .dcell{grid-column:1/-1}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Berikut Plan dan Progres Ticket</h1>
+  <p>Form input data gangguan &amp; tindakan perbaikan</p>
+</header>
+
+<main>
+  <div id="msg"></div>
+
+  <form id="f" onsubmit="return false">
+
+    <section class="card">
+      <h2>1. Informasi Tiket</h2>
+      <div class="grid">
+        <div>
+          <label>Ticket No <span class="req">*</span></label>
+          <input id="ttId" placeholder="Ketik TT ID lalu tekan Tab/klik luar" autocomplete="off">
+        </div>
+        <div>
+          <label>Region <span class="req">*</span></label>
+          <input id="region" value="FOP North Sumatera" readonly>
+        </div>
+        <div class="full">
+          <label>Subject <span class="req">*</span></label>
+          <input id="issue" placeholder="contoh: 2 Core DWDM Nokia ... Down">
+        </div>
+        <div>
+          <label>Down time (Start) <span class="req">*</span></label>
+          <input type="datetime-local" id="startTime">
+        </div>
+        <div>
+          <label>Dispatch URC</label>
+          <input type="datetime-local" id="dispatchUrc">
+        </div>
+        <div>
+          <label>Restored Time</label>
+          <input type="datetime-local" id="restoredTime">
+          <div class="hint">Kosongkan jika belum pulih. Terisi otomatis saat status Closed.</div>
+        </div>
+
+        <div>
+          <label>PIC</label>
+          <div class="custom-dropdown">
+            <input id="pic" placeholder="Ketik atau klik untuk pilih PIC..." autocomplete="off"
+                   role="combobox" aria-haspopup="listbox" onclick="openDropdown('pic')"
+                   oninput="openDropdown('pic')" onkeydown="ddKey(event,'pic')" onblur="ddBlur('pic')">
+            <div id="picDropdown" class="custom-options" role="listbox"></div>
+          </div>
+        </div>
+
+        <div>
+          <label>Issue (Kategori)</label>
+          <div class="custom-dropdown">
+            <input id="issueKategori" placeholder="Ketik atau klik untuk pilih Issue..." autocomplete="off"
+                   role="combobox" aria-haspopup="listbox" onclick="openDropdown('issueKategori')"
+                   oninput="openDropdown('issueKategori')" onkeydown="ddKey(event,'issueKategori')" onblur="ddBlur('issueKategori')">
+            <div id="issueKategoriDropdown" class="custom-options" role="listbox"></div>
+          </div>
+        </div>
+
+        <div class="full" style="background:#f0f8ff;padding:12px;border-radius:8px;border:1px solid #bce;margin-top:8px">
+          <label>Tikor (Koordinat)</label>
+          <div style="display:flex;gap:10px;align-items:center">
+            <input id="tikor" placeholder="Klik Ambil Tikor atau ketik manual (Lat, Long)">
+            <button type="button" id="btnTikor" class="btn-light" onclick="ambilTikor()" style="white-space:nowrap">📍 Ambil Tikor</button>
+          </div>
+          <div class="hint">Diambil otomatis via GPS HP Anda saat suspect sudah ditemukan.</div>
+          <div id="tikor2Wrap" style="display:none;margin-top:12px">
+            <label>Tikor ke-2 (Titik Putus ke-2)</label>
+            <div style="display:flex;gap:10px;align-items:center">
+              <input id="tikor2" placeholder="Klik Ambil Tikor 2 atau ketik manual (Lat, Long)">
+              <button type="button" id="btnTikor2" class="btn-light" onclick="ambilTikor(2)" style="white-space:nowrap">📍 Ambil Tikor 2</button>
+            </div>
+          </div>
+          <button type="button" id="btnAddTikor2" class="btn-light" onclick="showTikor2()" style="margin-top:10px">+ Tambah Titik Putus ke-2</button>
+        </div>
+
+        <div class="full">
+          <label>Impact</label>
+          <textarea id="impact" placeholder="contoh: Layanan terganggu di area ..."></textarea>
+        </div>
+        <div class="full calc">
+          Duration: <b id="durOut">-</b><br>
+          MTTR Without Hold: <b id="mttrOut">-</b>
+          <div class="hint">MTTR = Duration dikurangi waktu langkah yang dicentang "Hold".</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Problem Details</h2>
+      <textarea id="problem" placeholder="contoh: Pada tanggal 11 Desember 2026, link jaringan terganggu akibat vandalisme..."></textarea>
+    </section>
+
+    <section class="card">
+      <h2>3. Action Taken</h2>
+      <div id="actions"></div>
+      <div class="bar">
+        <button type="button" class="btn-light" onclick="addRow()">+ Tambah Langkah</button>
+        <div class="calc" style="padding:6px 12px">Total Waktu: <b id="totalOut">0 jam 00 menit</b></div>
+      </div>
+      <div class="hint" id="diffHint"></div>
+    </section>
+
+    <section class="card">
+      <h2>4. Foto</h2>
+      <input type="file" id="fotos" accept="image/*" multiple>
+      <div class="hint">Maks <b>6 foto</b> per submit. Dikompres otomatis (1280px).</div>
+      <div class="thumbs" id="thumbs"></div>
+    </section>
+
+    <section class="card">
+      <h2>5. Input</h2>
+      <div class="grid">
+        <div>
+          <label>Input By <span class="req">*</span></label>
+          <input id="inputBy" placeholder="Nama / email">
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="status"></select>
+          <div class="hint">Pilih <b>Closed</b> untuk mengunci tiket dan membuat laporan Doc &amp; Slides.</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="bar">
+      <span class="pill">Timestamp diisi otomatis</span>
+      <button type="button" class="btn-primary" id="btnSave" onclick="save()">Simpan Laporan</button>
+    </div>
+  </form>
+</main>
+
+<script>
+// ===========================================================================
+// KONFIGURASI: ISI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA (akhiran /exec)
+// ===========================================================================
+var GAS_URL = 'ISI_URL_WEB_APP_GAS_ANDA_DI_SINI';
+
+function api(action, payload) {
+  return new Promise(function (resolve, reject) {
+    var url = GAS_URL + '?action=' + encodeURIComponent(action);
+    var opts = { method: 'POST', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' } };
+    if (payload) opts.body = JSON.stringify(payload);
+    fetch(url, opts)
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var j;
+        try { j = JSON.parse(t); } catch (e) { return reject(new Error('Respons tidak valid dari server: ' + t.slice(0, 200))); }
+        if (!j.ok) return reject(new Error(j.error || 'Terjadi kesalahan di server.'));
+        resolve(j.data);
+      })
+      .catch(function (e) { reject(new Error('Gagal menghubungi server: ' + e.message)); });
+  });
+}
+
+var photos = [];
+var picData = [];
+var actionData = [];
+var issueData = [];
+var loadedTT = '';
+var ticketClosed = false;
+var lookupSeq = 0;
+var saving = false;
+var pendingPhotos = 0;
+var restoredAuto = false;
+var nextStart = null;
+var LOCK_IDS = ['issue', 'startTime', 'dispatchUrc', 'problem'];
+
+function $(id) { return document.getElementById(id); }
+function v(id) { return $(id).value; }
+
+function ddList(id) { return id === 'pic' ? picData : issueData; }
+
+function openDropdown(id) {
+  document.querySelectorAll('.custom-options').forEach(function (el) {
+    if (el.id !== id + 'Dropdown') el.classList.remove('show');
+  });
+  var dd = $(id + 'Dropdown');
+  var q = $(id).value.trim().toLowerCase();
+  var arr = ddList(id).filter(function (x) { return !q || x.toLowerCase().indexOf(q) !== -1; });
+
+  dd.innerHTML = '';
+  if (!ddList(id).length) {
+    var e1 = document.createElement('div');
+    e1.style.cssText = 'color:#999;font-style:italic';
+    e1.textContent = 'Belum ada data di sheet.';
+    dd.appendChild(e1);
+  } else if (!arr.length) {
+    var e2 = document.createElement('div');
+    e2.style.cssText = 'color:#999;font-style:italic';
+    e2.textContent = 'Tidak ada yang cocok.';
+    dd.appendChild(e2);
+  } else {
+    arr.forEach(function (val) {
+      var div = document.createElement('div');
+      div.setAttribute('role', 'option');
+      div.tabIndex = 0;
+      div.textContent = val;
+      var pick = function () { $(id).value = val; dd.classList.remove('show'); };
+      div.onmousedown = function (e) { e.preventDefault(); pick(); };
+      div.ontouchstart = function () { pick(); };
+      div.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); $(id).focus(); }
+        else if (e.key === 'ArrowDown' && div.nextSibling) { e.preventDefault(); div.nextSibling.focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); (div.previousSibling || $(id)).focus(); }
+        else if (e.key === 'Escape') { dd.classList.remove('show'); $(id).focus(); }
+      };
+      dd.appendChild(div);
+    });
+  }
+  dd.classList.add('show');
+}
+
+function ddKey(e, id) {
+  var dd = $(id + 'Dropdown');
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (!dd.classList.contains('show')) openDropdown(id);
+    var f = dd.querySelector('div[tabindex]'); if (f) f.focus();
+  } else if (e.key === 'Enter') {
+    var first = dd.classList.contains('show') ? dd.querySelector('div[tabindex]') : null;
+    if (first) { e.preventDefault(); $(id).value = first.textContent; dd.classList.remove('show'); }
+  } else if (e.key === 'Escape') {
+    dd.classList.remove('show');
+  }
+}
+
+function ddBlur(id) {
+  setTimeout(function () {
+    var el = $(id), val = el.value.trim();
+    $(id + 'Dropdown').classList.remove('show');
+    var list = ddList(id);
+    if (!val || !list.length) return;
+    var exact = list.filter(function (x) { return x.toLowerCase() === val.toLowerCase(); })[0];
+    if (exact) { el.value = exact; return; }
+    var part = list.filter(function (x) { return x.toLowerCase().indexOf(val.toLowerCase()) !== -1; });
+    if (part.length === 1) { el.value = part[0]; return; }
+    el.value = '';
+    showMsg('err', '"' + val + '" tidak ada di daftar ' + (id === 'pic' ? 'PIC' : 'Issue') + '. Pilih dari daftar yang muncul.');
+  }, 150);
+}
+document.addEventListener('click', function (e) {
+  if (!e.target.closest('.custom-dropdown')) {
+    document.querySelectorAll('.custom-options').forEach(function (el) { el.classList.remove('show'); });
+  }
+});
+
+api('getInitData').then(function (d) {
+  $('inputBy').value = d.user || '';
+  var sel = $('status');
+  sel.innerHTML = '';
+  d.statuses.forEach(function (s) {
+    var o = document.createElement('option'); o.textContent = s; o.value = s; sel.appendChild(o);
+  });
+  picData = d.pics || [];
+  issueData = d.issues || [];
+  actionData = d.actionList || [];
+}).catch(function (e) {
+  showMsg('err', 'Gagal memuat data awal: ' + e.message);
+});
+
+addRow();
+
+function lockEl(el, lock) {
+  if (!el) return;
+  el.readOnly = lock;
+  el.style.backgroundColor = '#ffffff';
+  el.style.color = lock ? '#666' : '';
+}
+function unlockAll(clearLoaded) {
+  LOCK_IDS.forEach(function (id) { lockEl($(id), false); });
+  lockEl($('tikor'), false);
+  lockEl($('tikor2'), false);
+  $('btnTikor2').innerHTML = '📍 Ambil Tikor 2';
+  $('btnTikor2').disabled = false;
+  $('btnTikor').innerHTML = '📍 Ambil Tikor';
+  $('btnTikor').disabled = false;
+  if (clearLoaded) {
+    ['issue', 'startTime', 'dispatchUrc', 'problem', 'impact', 'pic', 'issueKategori', 'tikor', 'tikor2'].forEach(function (id) { $(id).value = ''; });
+    hideTikor2();
+  }
+}
+function updateSaveBtn() { $('btnSave').disabled = saving || ticketClosed; }
+
+$('ttId').addEventListener('blur', function () {
+  var ttId = this.value.trim();
+  if (!ttId || ttId === loadedTT) return;
+  var seq = ++lookupSeq;
+  showMsg('ok', 'Mengecek database tiket...', true);
+
+  api('getTicketData', { ttId: ttId }).then(function (res) {
+    if (seq !== lookupSeq) return;
+    $('msg').style.display = 'none';
+
+    if (res && res.ok) {
+      loadedTT = ttId;
+      $('issue').value = res.issue || '';
+      $('startTime').value = res.startTime || '';
+      $('dispatchUrc').value = res.dispatchUrc || '';
+      $('restoredTime').value = res.restoredTime || '';
+      $('impact').value = res.impact || '';
+      $('problem').value = res.problem || '';
+      $('pic').value = res.pic || '';
+      $('issueKategori').value = res.issueKategori || '';
+      LOCK_IDS.forEach(function (id) { lockEl($(id), true); });
+
+      var tk = $('tikor');
+      tk.value = res.tikor || '';
+      lockEl(tk, !!(res.tikor && String(res.tikor).trim()));
+
+      var tk2 = $('tikor2');
+      tk2.value = res.tikor2 || '';
+      if (res.tikor2) { showTikor2(); lockEl(tk2, true); } else { lockEl(tk2, false); }
+
+      if (res.status === 'Closed') {
+        ticketClosed = true;
+        $('status').value = 'Closed';
+        updateSaveBtn();
+        showMsg('err', 'Tiket ' + ttId + ' sudah CLOSED. Tidak bisa menambah action lagi.');
+        return;
+      }
+      ticketClosed = false;
+      updateSaveBtn();
+      applyNextStart(res.nextStart);
+      $('status').value = (res.status === 'Open' || !res.status) ? 'On Progress' : res.status;
+      showMsg('ok', 'Tiket ditemukan! Isi Action baru. Jika suspect sudah ketemu, klik Ambil Tikor.');
+      $('actions').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (res && res.ok === false) {
+      showMsg('err', 'Gagal cek tiket: ' + res.message);
+    } else {
+      var hadLoaded = !!loadedTT;
+      if (hadLoaded) applyNextStart(null);
+      loadedTT = '';
+      ticketClosed = false;
+      unlockAll(hadLoaded);
+      updateSaveBtn();
+    }
+  }).catch(function (err) {
+    if (seq !== lookupSeq) return;
+    showMsg('err', 'Gagal cek tiket: ' + err.message);
+  });
+});
+
+function autoRestored() {
+  if (v('status') !== 'Closed' || v('restoredTime')) return;
+  var val = '', last = null;
+  document.querySelectorAll('#actions .action').forEach(function (a) {
+    var d = a.querySelector('.a-date').value, s = a.querySelector('.a-start').value, e = a.querySelector('.a-end').value;
+    if (d && s && e) last = { date: d, start: s, end: e };
+  });
+  if (last) {
+    val = (toMin(last.end) < toMin(last.start) ? addDay(last.date) : last.date) + 'T' + last.end;
+  }
+  var st = v('startTime');
+  if (!val || (st && new Date(val) < new Date(st))) {
+    var n = new Date();
+    n.setMinutes(n.getMinutes() - n.getTimezoneOffset());
+    val = n.toISOString().slice(0, 16);
+  }
+  $('restoredTime').value = val;
+  restoredAuto = true;
+  recalc();
+}
+$('status').addEventListener('change', function () {
+  if (v('status') === 'Closed') autoRestored();
+  else if (restoredAuto) { $('restoredTime').value = ''; restoredAuto = false; recalc(); }
+});
+$('restoredTime').addEventListener('input', function () { restoredAuto = false; });
+
+function applyNextStart(ns) {
+  nextStart = ns || null;
+  var first = document.querySelector('#actions .action');
+  if (!first || first.querySelector('.a-end').value || first.querySelector('.a-desc').value.trim()) return;
+  if (nextStart) {
+    first.querySelector('.a-date').value = nextStart.date;
+    first.querySelector('.a-start').value = nextStart.time;
+  } else {
+    var n = new Date();
+    first.querySelector('.a-date').value = n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate());
+    first.querySelector('.a-start').value = pad(n.getHours()) + ':' + pad(n.getMinutes());
+  }
+  recalc();
+}
+
+function showTikor2() {
+  $('tikor2Wrap').style.display = 'block';
+  $('btnAddTikor2').style.display = 'none';
+}
+function hideTikor2() {
+  $('tikor2Wrap').style.display = 'none';
+  $('btnAddTikor2').style.display = '';
+}
+
+function ambilTikor(n) {
+  var tid = (n === 2) ? 'tikor2' : 'tikor';
+  if (!navigator.geolocation) { alert('Browser Anda tidak mendukung fitur lokasi (GPS).'); return; }
+  var btn = $(n === 2 ? 'btnTikor2' : 'btnTikor'), old = btn.innerHTML;
+  btn.innerHTML = '⏳ Mengambil...'; btn.disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      $(tid).value = pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6);
+      lockEl($(tid), true);
+      btn.innerHTML = '✅ Terkunci'; btn.disabled = false;
+    },
+    function (err) {
+      alert('Gagal mengambil lokasi: ' + err.message + '\nPastikan izin lokasi diaktifkan.');
+      btn.innerHTML = old; btn.disabled = false;
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+['startTime', 'restoredTime'].forEach(function (id) { $(id).addEventListener('input', recalc); });
+
+$('startTime').addEventListener('change', function () {
+  var first = document.querySelector('#actions .action');
+  if (first && this.value && !this.readOnly) {
+    var d = this.value.split('T');
+    var date = first.querySelector('.a-date'), st = first.querySelector('.a-start');
+    if (!date.value) date.value = d[0];
+    if (!st.value) st.value = d[1];
+    recalc();
+  }
+});
+
+function addRow() {
+  var wrap = $('actions');
+  var rows = wrap.querySelectorAll('.action');
+  var prev = rows.length ? rows[rows.length - 1] : null;
+  var date = '', start = '';
+
+  if (prev) {
+    var pd = prev.querySelector('.a-date').value, ps = prev.querySelector('.a-start').value,
+        pe = prev.querySelector('.a-end').value;
+    start = pe; date = pd;
+    if (pd && ps && pe && toMin(pe) <= toMin(ps)) date = addDay(pd);
+  } else if (nextStart) {
+    date = nextStart.date;
+    start = nextStart.time;
+  } else {
+    var now = new Date();
+    date = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    start = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  }
+
+  var div = document.createElement('div');
+  div.className = 'action';
+  div.innerHTML =
+    '<div class="row">' +
+      '<div><label>Tanggal</label><input type="date" class="a-date" value="' + date + '"></div>' +
+      '<div><label>Mulai</label><input type="time" class="a-start" value="' + start + '"></div>' +
+      '<div><label>Selesai</label><input type="time" class="a-end"></div>' +
+      '<div class="dcell"><label>Durasi</label><span class="pill a-dur">0 menit</span></div>' +
+      '<div style="display:flex;gap:8px;align-items:end">' +
+        '<label class="chk"><input type="checkbox" class="a-hold"> Hold</label>' +
+        '<button type="button" class="btn-del" onclick="delRow(this)">✕</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="custom-dropdown"><textarea class="a-desc" placeholder="Ketik atau pilih deskripsi dari daftar, lalu tambahkan kata sesuai kondisi"></textarea>' +
+      '<div class="custom-options a-opts" role="listbox"></div></div>';
+  wrap.appendChild(div);
+  attachActionSuggest(div);
+  div.addEventListener('input', recalc);
+  div.addEventListener('change', recalc);
+  recalc();
+}
+
+function attachActionSuggest(row) {
+  var ta = row.querySelector('.a-desc'), box = row.querySelector('.a-opts');
+  var skip = false;
+  var show = function () {
+    if (skip) { skip = false; return; }
+    var q = ta.value.trim().toLowerCase();
+    var list = actionData.filter(function (x) { return !q || x.toLowerCase().indexOf(q) !== -1; }).slice(0, 30);
+    box.innerHTML = '';
+    if (!list.length) { box.classList.remove('show'); return; }
+    list.forEach(function (val) {
+      var d = document.createElement('div');
+      d.setAttribute('role', 'option');
+      d.textContent = val;
+      var pick = function (e) {
+        if (e) e.preventDefault();
+        ta.value = val + ' ';
+        box.classList.remove('show');
+        skip = true;
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+        skip = false;
+      };
+      d.onmousedown = pick;
+      d.ontouchstart = pick;
+      box.appendChild(d);
+    });
+    box.classList.add('show');
+  };
+  ta.addEventListener('focus', show);
+  ta.addEventListener('input', show);
+  ta.addEventListener('blur', function () { setTimeout(function () { box.classList.remove('show'); }, 150); });
+}
+
+function delRow(btn) {
+  var wrap = $('actions');
+  var a = btn.closest('.action');
+  if (wrap.querySelectorAll('.action').length === 1) {
+    a.querySelectorAll('input').forEach(function (i) { i.value = ''; i.checked = false; });
+    a.querySelector('textarea').value = '';
+  } else {
+    a.remove();
+  }
+  recalc();
+}
+
+function toMin(t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; }
+function rowDur(s, e) {
+  if (!s || !e) return 0;
+  var d = toMin(e) - toMin(s);
+  return d < 0 ? d + 1440 : d;
+}
+function addDay(iso) {
+  var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function fmtDur(sec) {
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return pad(h) + ' Hours ' + m + ' Minutes ' + s + ' Second (' + (sec / 60).toFixed(2) + ' Minute)';
+}
+
+function recalc() {
+  var total = 0, hold = 0;
+  document.querySelectorAll('#actions .action').forEach(function (a) {
+    var d = rowDur(a.querySelector('.a-start').value, a.querySelector('.a-end').value);
+    a.querySelector('.a-dur').textContent = d + ' menit';
+    total += d;
+    if (a.querySelector('.a-hold').checked) hold += d;
+  });
+  $('totalOut').textContent = Math.floor(total / 60) + ' jam ' + pad(total % 60) + ' menit (' + total + ' menit)';
+
+  var st = v('startTime'), rt = v('restoredTime');
+  var durEl = $('durOut'), mttrEl = $('mttrOut'), hint = $('diffHint');
+  hint.textContent = '';
+  if (st && rt) {
+    var sec = Math.round((new Date(rt) - new Date(st)) / 1000);
+    if (sec < 0) {
+      durEl.textContent = 'Restored Time lebih awal dari Start Time!';
+      mttrEl.textContent = '-';
+    } else {
+      durEl.textContent = fmtDur(sec);
+      mttrEl.textContent = hold > 0 ? fmtDur(Math.max(0, sec - hold * 60)) : '-';
+      var diff = Math.round(sec / 60) - total;
+      if (total > 0 && Math.abs(diff) > 1)
+        hint.textContent = 'Catatan: total langkah berbeda ' + Math.abs(diff) + ' menit dari Duration tiket (' +
+          (diff > 0 ? 'ada waktu belum tercatat' : 'langkah melebihi durasi') + ').';
+    }
+  } else {
+    durEl.textContent = '-'; mttrEl.textContent = '-';
+  }
+}
+
+$('fotos').addEventListener('change', function (e) {
+  Array.prototype.forEach.call(e.target.files, compress);
+  e.target.value = '';
+});
+
+function compress(file) {
+  if (photos.length >= 6) { alert('Maksimal 6 foto per submit.'); return; }
+  pendingPhotos++;
+  var done = function () { pendingPhotos = Math.max(0, pendingPhotos - 1); };
+  var reader = new FileReader();
+  reader.onerror = done;
+  reader.onload = function (ev) {
+    var img = new Image();
+    img.onerror = done;
+    img.onload = function () {
+      if (photos.length >= 6) { done(); return; }
+      var max = 1280, w = img.width, h = img.height;
+      if (w > max || h > max) { var r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      var url = c.toDataURL('image/jpeg', 0.8);
+      photos.push({ name: file.name, mime: 'image/jpeg', data: url.split(',')[1], preview: url });
+      renderThumbs();
+      done();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function rmPhoto(i) { photos.splice(i, 1); renderThumbs(); }
+function renderThumbs() {
+  var box = $('thumbs');
+  box.innerHTML = '';
+  photos.forEach(function (p, i) {
+    var d = document.createElement('div'); d.className = 'thumb';
+    var im = document.createElement('img'); im.src = p.preview;
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = '✕';
+    b.onclick = function () { rmPhoto(i); };
+    d.appendChild(im); d.appendChild(b); box.appendChild(d);
+  });
+}
+
+function showMsg(type, text, noScroll) {
+  var m = $('msg');
+  m.className = type; m.textContent = text;
+  m.style.display = 'block';
+  if (!noScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function addLink(label, url) {
+  var a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = label;
+  $('msg').appendChild(a);
+}
+
+function save() {
+  if (saving || ticketClosed) return;
+  if (pendingPhotos > 0) return showMsg('err', 'Foto masih diproses, tunggu sebentar lalu klik Simpan lagi.');
+  if (!v('ttId').trim() || !v('issue').trim() || !v('startTime') || !v('inputBy').trim()) {
+    return showMsg('err', 'Lengkapi field wajib (Ticket No, Subject, Down time, Input By).');
+  }
+  var st = v('startTime'), rt = v('restoredTime');
+  if (rt && new Date(rt) < new Date(st)) return showMsg('err', 'Restored Time tidak boleh lebih awal dari Down time.');
+
+  var actions = [], bad = 0, cross = [];
+  document.querySelectorAll('#actions .action').forEach(function (a) {
+    var o = {
+      date: a.querySelector('.a-date').value,
+      start: a.querySelector('.a-start').value,
+      end: a.querySelector('.a-end').value,
+      hold: a.querySelector('.a-hold').checked,
+      desc: a.querySelector('.a-desc').value
+    };
+    if (o.date && o.start && o.end) {
+      actions.push(o);
+      if (toMin(o.end) < toMin(o.start)) cross.push(o.start + ' – ' + o.end + ' = ' + rowDur(o.start, o.end) + ' menit');
+    }
+    else if (o.end || o.desc.trim()) bad++;
+  });
+  if (bad) return showMsg('err', 'Ada ' + bad + ' langkah yang belum lengkap (Tanggal/Mulai/Selesai). Lengkapi atau hapus.');
+  if (cross.length && !confirm('Jam selesai lebih awal dari jam mulai, sehingga dihitung melewati tengah malam:\n' + cross.join('\n') + '\n\nApakah jam sudah benar? Klik Batal untuk memperbaiki.')) return;
+
+  if (v('status') === 'Closed') {
+    if (!rt) { autoRestored(); rt = v('restoredTime'); }
+    if (!confirm('Status CLOSED akan mengunci tiket ' + v('ttId') + '. Yakin?')) return;
+  }
+
+  var payload = {
+    ttId: v('ttId'), issue: v('issue'), region: v('region'),
+    startTime: st, restoredTime: rt, problem: v('problem'),
+    dispatchUrc: v('dispatchUrc'), tikor: v('tikor'), tikor2: v('tikor2'),
+    issueKategori: v('issueKategori'), impact: v('impact'), pic: v('pic'),
+    actions: actions,
+    photos: photos.map(function (p) { return { name: p.name, mime: p.mime, data: p.data }; }),
+    inputBy: v('inputBy'), status: v('status')
+  };
+
+  var btn = $('btnSave');
+  saving = true; updateSaveBtn();
+  btn.textContent = (v('status') === 'Closed') ? 'Menyimpan & membuat laporan...' : 'Menyimpan...';
+
+  api('submitForm', payload).then(function (res) {
+    saving = false; btn.textContent = 'Simpan Laporan'; updateSaveBtn();
+    if (res && res.ok) {
+      var tag = res.isUpdate ? ('diperbarui (submit #' + res.seq + ')') : 'tersimpan';
+      var closed = res.status === 'Closed';
+      showMsg('ok', 'Tiket ' + res.ttId + ' ' + tag + ' — baris ' + res.row +
+        (res.photos ? ', ' + res.photos + ' foto diunggah.' : '.') +
+        (closed ? ' Status: CLOSED ✔' : '') +
+        (res.tgStatus ? ' Telegram: ' + res.tgStatus : ''));
+      if (res.docUrl) addLink('Buka Laporan (Doc)', res.docUrl);
+      if (res.slideUrl) addLink('Buka Slides', res.slideUrl);
+      if (!res.reportCreated) $('msg').appendChild(document.createTextNode('  Laporan Doc/Slides dibuat saat status Closed.'));
+      var warn = [];
+      if (res.docError) warn.push('Doc gagal: ' + res.docError);
+      if (res.slideError) warn.push('Slides gagal: ' + res.slideError);
+      if (res.slideWarn) warn.push('Slides: ' + res.slideWarn);
+      if (warn.length) { $('msg').className = 'err'; $('msg').appendChild(document.createTextNode('  ' + warn.join(' | '))); }
+      resetForm(closed, res.nextStart);
+    } else {
+      showMsg('err', (res && res.message) || 'Gagal menyimpan.');
+    }
+  }).catch(function (err) {
+    saving = false; btn.textContent = 'Simpan Laporan'; updateSaveBtn();
+    showMsg('err', 'Error: ' + err.message);
+  });
+}
+
+function resetForm(wasClosed, ns) {
+  var keepUser = v('inputBy');
+  $('actions').innerHTML = '';
+  photos = []; renderThumbs();
+  nextStart = wasClosed ? null : (ns || null);
+  addRow();
+
+  if (wasClosed) {
+    $('f').reset();
+    $('inputBy').value = keepUser;
+    $('region').value = 'FOP North Sumatera';
+    ['pic', 'issueKategori', 'restoredTime', 'tikor2'].forEach(function (id) { $(id).value = ''; });
+    hideTikor2();
+    loadedTT = '';
+    ticketClosed = false;
+    unlockAll(false);
+    updateSaveBtn();
+  } else {
+    loadedTT = v('ttId').trim();
+    LOCK_IDS.forEach(function (id) { lockEl($(id), true); });
+    if (v('tikor')) lockEl($('tikor'), true);
+    if (v('tikor2')) lockEl($('tikor2'), true);
+    setTimeout(function () {
+      var f = document.querySelector('#actions .action .a-date');
+      if (f) f.focus();
+    }, 100);
+  }
+}
+</script>
+</body>
+</html>
