@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
 <title>Form Input Plan dan Progres</title>
 <style>
   :root{
@@ -22,11 +22,24 @@
   .full{grid-column:1/-1}
   label{display:block;font-weight:bold;font-size:12px;margin-bottom:4px}
   label .req{color:var(--danger)}
-  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;
-    font:inherit;background:#fff;color:var(--text)}
+
+  /* Input & textarea: font-size 16px mencegah auto-zoom di HP */
+  input,select,textarea{
+    width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;
+    font-family:inherit;font-size:16px;background:#fff;color:var(--text);
+    -webkit-user-select:text;user-select:text;-webkit-tap-highlight-color:transparent;
+  }
   input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
   input[readonly],textarea[readonly]{background:#fff!important;color:#666!important;cursor:not-allowed}
   textarea{resize:vertical;min-height:70px}
+
+  /* Khusus Problem Details agar aman disentuh di HP */
+  #problem{
+    min-height:120px;
+    pointer-events:auto;
+    touch-action:manipulation;
+  }
+
   .hint{font-size:11px;color:var(--muted);margin-top:3px}
   .pill{display:inline-block;background:#e8f0f8;color:var(--primary);border-radius:20px;padding:4px 10px;font-size:12px;font-weight:bold}
   .calc{background:#f7f9fc;border:1px dashed var(--line);border-radius:8px;padding:10px;font-size:13px}
@@ -35,7 +48,7 @@
   .action .row{display:grid;grid-template-columns:1.3fr 1fr 1fr auto auto;gap:8px;align-items:end;margin-bottom:8px}
   .chk{display:flex;align-items:center;gap:5px;font-weight:normal;font-size:12px;padding-bottom:9px;white-space:nowrap}
   .chk input{width:auto}
-  button{font:inherit;cursor:pointer;border:0;border-radius:6px;padding:9px 14px}
+  button{font-family:inherit;font-size:14px;cursor:pointer;border:0;border-radius:6px;padding:9px 14px}
   .btn-primary{background:var(--primary);color:#fff;font-weight:bold}
   .btn-primary:hover{background:var(--primary-d)}
   .btn-primary:disabled{opacity:.6;cursor:not-allowed}
@@ -64,6 +77,8 @@
     .grid{grid-template-columns:1fr}
     .action .row{grid-template-columns:1fr 1fr}
     .action .row .dcell{grid-column:1/-1}
+    /* Pastikan textarea tetap lega di layar HP */
+    #problem{min-height:140px}
   }
 </style>
 </head>
@@ -202,7 +217,7 @@
 
 <script>
 // ===========================================================================
-// KONFIGURASI: ISI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA (akhiran /exec)
+// KONFIGURASI: URL Web App Google Apps Script Anda
 // ===========================================================================
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
 
@@ -331,6 +346,7 @@ api('getInitData').then(function (d) {
 });
 
 addRow();
+unlockAll(false); // pastikan field termasuk #problem tidak readonly saat awal
 
 function lockEl(el, lock) {
   if (!el) return;
@@ -353,63 +369,67 @@ function unlockAll(clearLoaded) {
 }
 function updateSaveBtn() { $('btnSave').disabled = saving || ticketClosed; }
 
+/* ===== Perbaikan HP: delay pada blur TT ID agar keyboard stabil ===== */
 $('ttId').addEventListener('blur', function () {
-  var ttId = this.value.trim();
-  if (!ttId || ttId === loadedTT) return;
-  var seq = ++lookupSeq;
-  showMsg('ok', 'Mengecek database tiket...', true);
+  var self = this;
+  setTimeout(function () {
+    var ttId = self.value.trim();
+    if (!ttId || ttId === loadedTT) return;
+    var seq = ++lookupSeq;
+    showMsg('ok', 'Mengecek database tiket...', true);
 
-  api('getTicketData', { ttId: ttId }).then(function (res) {
-    if (seq !== lookupSeq) return;
-    $('msg').style.display = 'none';
+    api('getTicketData', { ttId: ttId }).then(function (res) {
+      if (seq !== lookupSeq) return;
+      $('msg').style.display = 'none';
 
-    if (res && res.ok) {
-      loadedTT = ttId;
-      $('issue').value = res.issue || '';
-      $('startTime').value = res.startTime || '';
-      $('dispatchUrc').value = res.dispatchUrc || '';
-      $('restoredTime').value = res.restoredTime || '';
-      $('impact').value = res.impact || '';
-      $('problem').value = res.problem || '';
-      $('pic').value = res.pic || '';
-      $('issueKategori').value = res.issueKategori || '';
-      LOCK_IDS.forEach(function (id) { lockEl($(id), true); });
+      if (res && res.ok) {
+        loadedTT = ttId;
+        $('issue').value = res.issue || '';
+        $('startTime').value = res.startTime || '';
+        $('dispatchUrc').value = res.dispatchUrc || '';
+        $('restoredTime').value = res.restoredTime || '';
+        $('impact').value = res.impact || '';
+        $('problem').value = res.problem || '';
+        $('pic').value = res.pic || '';
+        $('issueKategori').value = res.issueKategori || '';
+        LOCK_IDS.forEach(function (id) { lockEl($(id), true); });
 
-      var tk = $('tikor');
-      tk.value = res.tikor || '';
-      lockEl(tk, !!(res.tikor && String(res.tikor).trim()));
+        var tk = $('tikor');
+        tk.value = res.tikor || '';
+        lockEl(tk, !!(res.tikor && String(res.tikor).trim()));
 
-      var tk2 = $('tikor2');
-      tk2.value = res.tikor2 || '';
-      if (res.tikor2) { showTikor2(); lockEl(tk2, true); } else { lockEl(tk2, false); }
+        var tk2 = $('tikor2');
+        tk2.value = res.tikor2 || '';
+        if (res.tikor2) { showTikor2(); lockEl(tk2, true); } else { lockEl(tk2, false); }
 
-      if (res.status === 'Closed') {
-        ticketClosed = true;
-        $('status').value = 'Closed';
+        if (res.status === 'Closed') {
+          ticketClosed = true;
+          $('status').value = 'Closed';
+          updateSaveBtn();
+          showMsg('err', 'Tiket ' + ttId + ' sudah CLOSED. Tidak bisa menambah action lagi.');
+          return;
+        }
+        ticketClosed = false;
         updateSaveBtn();
-        showMsg('err', 'Tiket ' + ttId + ' sudah CLOSED. Tidak bisa menambah action lagi.');
-        return;
+        applyNextStart(res.nextStart);
+        $('status').value = (res.status === 'Open' || !res.status) ? 'On Progress' : res.status;
+        showMsg('ok', 'Tiket ditemukan! Isi Action baru. Jika suspect sudah ketemu, klik Ambil Tikor.');
+        $('actions').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (res && res.ok === false) {
+        showMsg('err', 'Gagal cek tiket: ' + res.message);
+      } else {
+        var hadLoaded = !!loadedTT;
+        if (hadLoaded) applyNextStart(null);
+        loadedTT = '';
+        ticketClosed = false;
+        unlockAll(hadLoaded);
+        updateSaveBtn();
       }
-      ticketClosed = false;
-      updateSaveBtn();
-      applyNextStart(res.nextStart);
-      $('status').value = (res.status === 'Open' || !res.status) ? 'On Progress' : res.status;
-      showMsg('ok', 'Tiket ditemukan! Isi Action baru. Jika suspect sudah ketemu, klik Ambil Tikor.');
-      $('actions').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } else if (res && res.ok === false) {
-      showMsg('err', 'Gagal cek tiket: ' + res.message);
-    } else {
-      var hadLoaded = !!loadedTT;
-      if (hadLoaded) applyNextStart(null);
-      loadedTT = '';
-      ticketClosed = false;
-      unlockAll(hadLoaded);
-      updateSaveBtn();
-    }
-  }).catch(function (err) {
-    if (seq !== lookupSeq) return;
-    showMsg('err', 'Gagal cek tiket: ' + err.message);
-  });
+    }).catch(function (err) {
+      if (seq !== lookupSeq) return;
+      showMsg('err', 'Gagal cek tiket: ' + err.message);
+    });
+  }, 250);
 });
 
 function autoRestored() {
@@ -783,6 +803,33 @@ function resetForm(wasClosed, ns) {
     }, 100);
   }
 }
+
+/* ===== PERBAIKAN KHUSUS HP: PROBLEM DETAILS ===== */
+(function () {
+  var pr = document.getElementById('problem');
+  if (!pr) return;
+
+  pr.addEventListener('touchstart', function () {
+    pr.readOnly = false;
+    pr.style.backgroundColor = '#fff';
+    pr.style.color = '';
+  }, { passive: true });
+
+  pr.addEventListener('focus', function () {
+    pr.readOnly = false;
+    pr.style.backgroundColor = '#fff';
+    pr.style.color = '';
+    setTimeout(function () {
+      try { pr.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      catch (e) { pr.scrollIntoView(); }
+    }, 300);
+  });
+
+  pr.addEventListener('click', function () {
+    pr.readOnly = false;
+    pr.focus();
+  });
+})();
 </script>
 </body>
 </html>
