@@ -190,9 +190,20 @@
 
     <section class="card">
       <h2>4. Foto</h2>
-      <input type="file" id="fotos" accept="image/*" multiple>
-      <div class="hint" id="fotoHint">Maks <b>6 foto</b> per submit. Dikompres otomatis (1280px).</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" id="btnCamera" class="btn-light" style="flex:1;min-width:150px">📷 Ambil Foto (Pilih Kamera)</button>
+        <button type="button" id="btnGaleri" class="btn-light" style="flex:1;min-width:150px">🖼️ Pilih dari Galeri</button>
+      </div>
+      <div class="hint">
+        Tombol <b>Ambil Foto</b> menampilkan pilihan aplikasi kamera (termasuk <b>Timestamp Camera</b> /
+        kamera pihak ketiga). Tombol <b>Galeri</b> memilih file yang sudah ada.
+        Maks <b>6 foto</b>, dikompres otomatis (1280px).
+      </div>
+      <!-- PENTING: TANPA capture => muncul chooser semua app kamera -->
+      <input type="file" id="fileCamera" accept="image/*" multiple style="display:none">
+      <input type="file" id="fileGaleri" accept="image/*" multiple style="display:none">
       <div class="thumbs" id="thumbs"></div>
+      <div class="hint" id="fotoHint"></div>
     </section>
 
     <section class="card">
@@ -650,7 +661,20 @@ function recalc() {
   }
 }
 
-$('fotos').addEventListener('change', function (e) {
+/* ===== TOMBOL KAMERA & GALERI ===== */
+$('btnCamera').addEventListener('click', function () {
+  $('fileCamera').value = '';
+  $('fileCamera').click();
+});
+$('btnGaleri').addEventListener('click', function () {
+  $('fileGaleri').value = '';
+  $('fileGaleri').click();
+});
+$('fileCamera').addEventListener('change', function (e) {
+  Array.prototype.forEach.call(e.target.files, compress);
+  e.target.value = '';
+});
+$('fileGaleri').addEventListener('change', function (e) {
   Array.prototype.forEach.call(e.target.files, compress);
   e.target.value = '';
 });
@@ -715,7 +739,7 @@ function renderThumbs() {
       hint.textContent = photos.length + ' foto siap · total ' + (totalAfter / 1024).toFixed(0) + ' KB' +
         (hemat > 0 ? ' (hemat ' + hemat + '%)' : '') + ' — dikompres 1280px';
     } else {
-      hint.innerHTML = 'Maks <b>6 foto</b> per submit. Dikompres otomatis (1280px).';
+      hint.textContent = '';
     }
   }
 }
