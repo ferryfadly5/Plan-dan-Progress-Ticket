@@ -6,273 +6,87 @@
   <title>Peta Trace Gangguan & Jalur Kabel FO</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    :root { --primary: #1F4E78; --danger: #c0392b; --warn: #e67e22; --ok: #1e8e4e; }
     body, html { margin: 0; padding: 0; height: 100%; font-family: Arial, sans-serif; }
-    header {
-      background: var(--primary); color: #fff; padding: 10px 14px;
-      display: flex; align-items: center; justify-content: space-between;
-    }
+    header { background: #1F4E78; color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
     header h1 { margin: 0; font-size: 16px; }
-    .btn-back {
-      background: #fff; color: var(--primary); text-decoration: none;
-      padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold;
-    }
-    .toolbar {
-      display: flex; gap: 6px; padding: 8px 12px; background: #f4f6f9;
-      border-bottom: 1px solid #dde2ea; flex-wrap: wrap; align-items: center; font-size: 12px;
-    }
-    .toolbar button, .btn-upload {
-      border: 1px solid #ccc; background: #fff; border-radius: 16px;
-      padding: 4px 10px; font-size: 12px; cursor: pointer;
-    }
-    .toolbar button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .btn-upload { background: #e8f0f8; color: var(--primary); border-color: #b9cde2; font-weight: bold; }
+    .btn-back { background: #fff; color: #1F4E78; text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+    .toolbar { display: flex; gap: 6px; padding: 8px 12px; background: #f4f6f9; border-bottom: 1px solid #dde2ea; font-size: 12px; align-items: center; }
     #map { height: calc(100vh - 90px); width: 100%; }
-    .popup-box { font-size: 12px; line-height: 1.5; max-width: 250px; }
-    .popup-title { font-weight: bold; font-size: 13px; color: var(--primary); margin-bottom: 4px; }
-    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; color: #fff; font-size: 10px; font-weight: bold; }
-    .btn-route {
-      display: inline-block; margin-top: 6px; padding: 4px 8px; border-radius: 4px;
-      background: var(--primary); color: #fff; border: 0; font-size: 11px; font-weight: bold; cursor: pointer;
-    }
-    .legend {
-      background: #fff; padding: 8px 10px; border-radius: 6px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.25); font-size: 11px; line-height: 1.8;
-    }
+    #statusBanner { margin-left: auto; font-weight: bold; color: #1F4E78; }
   </style>
 </head>
 <body>
-
 <header>
   <h1>Peta Trace Tikor &amp; Jalur Kabel</h1>
   <a href="index.html" class="btn-back">← Kembali ke Form</a>
 </header>
-
 <div class="toolbar">
-  <span>Status:</span>
-  <button class="active" onclick="setFilter('ALL', this)">Semua</button>
-  <button onclick="setFilter('Open', this)">Open</button>
-  <button onclick="setFilter('On Progress', this)">On Progress</button>
-  <button onclick="setFilter('Closed', this)">Closed</button>
-
-  <label class="btn-upload">
-    📂 Buka KML/KMZ
-    <input type="file" id="kmlInput" accept=".kml,.kmz" style="display:none">
-  </label>
-  <button onclick="loadMasterFolder()" id="btnMaster" style="color:#1F4E78;border-color:#1F4E78;">🔄 Jalur Master</button>
-  <button onclick="clearRoute()" id="btnClearRoute" style="display:none;color:#c0392b;border-color:#c0392b;">✕ Hapus Jalur</button>
-
-  <span id="countInfo" style="margin-left:auto;color:#555;">Memuat data...</span>
+  <span id="statusBanner">Memuat jalur KMZ otomatis...</span>
 </div>
-
 <div id="map"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
-
 <script>
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
-  var MASTER_FOLDER_URL = 'https://drive.google.com/drive/folders/1YccK6ti_6fgJsC4bxIc_1-NfCPmdzYRF?usp=sharing';
-
   var map = L.map('map').setView([3.65, 98.67], 11);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
-
-  var markerGroup = L.layerGroup().addTo(map);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
   var routeGroup = L.layerGroup().addTo(map);
-  var allPoints = [];
 
-  function statusColor(status) {
-    if (status === 'Open') return '#c0392b';
-    if (status === 'On Progress') return '#e67e22';
-    return '#1e8e4e';
-  }
-
-  function appendKmlString(kmlText, labelName, color) {
-    var parser = new DOMParser();
-    var kmlDoc = parser.parseFromString(kmlText, 'text/xml');
+  function renderKml(kmlText, label) {
+    var kmlDoc = new DOMParser().parseFromString(kmlText, 'text/xml');
     var geojson = toGeoJSON.kml(kmlDoc);
+    routeGroup.clearLayers();
     var layer = L.geoJSON(geojson, {
-      style: function () { return { color: color || '#2980b9', weight: 4, opacity: 0.9 }; },
-      onEachFeature: function (feature, lyr) {
-        var name = (feature.properties && feature.properties.name) || labelName || 'Jalur Kabel';
-        var desc = (feature.properties && feature.properties.description) || '';
-        lyr.bindPopup('<b>' + name + '</b>' + (desc ? '<br>' + desc : ''));
+      style: function(){ return { color: '#c0392b', weight: 5, opacity: 0.9 }; },
+      onEachFeature: function(f, lyr){
+        var name = (f.properties && f.properties.name) || label;
+        lyr.bindPopup('<b>' + name + '</b>');
       }
     }).addTo(routeGroup);
-    document.getElementById('btnClearRoute').style.display = 'inline-block';
-    return layer;
-  }
 
-  function clearRoute() {
-    routeGroup.clearLayers();
-    document.getElementById('btnClearRoute').style.display = 'none';
-  }
-
-  function loadMasterFolder() {
-    var info = document.getElementById('countInfo');
-    info.textContent = 'Memuat jalur master...';
-    fetch(GAS_URL + '?action=getKmlFromFolder&url=' + encodeURIComponent(MASTER_FOLDER_URL))
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res.ok) throw new Error(res.error || 'Gagal membaca folder KML/KMZ');
-        clearRoute();
-        var list = res.data || [];
-        var allBounds = L.latLngBounds();
-        var colors = ['#2980b9', '#8e44ad', '#16a085', '#d35400', '#2c3e50'];
-        list.forEach(function (item, idx) {
-          var lyr = appendKmlString(item.kml, item.name, colors[idx % colors.length]);
-          if (lyr.getBounds().isValid()) allBounds.extend(lyr.getBounds());
-        });
-        if (allBounds.isValid()) map.fitBounds(allBounds, { padding: [30, 30] });
-        info.textContent = list.length + ' file jalur dimuat';
-      })
-      .catch(function (err) {
-        console.error(err);
-        info.textContent = 'Gagal memuat folder master';
-      });
-  }
-
-  function loadTicketRoute(url, ttLabel) {
-    var info = document.getElementById('countInfo');
-    info.textContent = 'Memuat jalur ' + ttLabel + '...';
-    fetch(GAS_URL + '?action=getKmlData&url=' + encodeURIComponent(url))
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res.ok) throw new Error(res.error || 'Gagal membaca KML/KMZ');
-        clearRoute();
-        var lyr = appendKmlString(res.data.kml, ttLabel + ' - ' + res.data.name, '#c0392b');
-        if (lyr.getBounds().isValid()) map.fitBounds(lyr.getBounds(), { padding: [30, 30] });
-        info.textContent = 'Jalur tampil: ' + ttLabel;
-      })
-      .catch(function (err) {
-        alert('Gagal memuat jalur: ' + err.message);
-        info.textContent = 'Gagal memuat jalur ' + ttLabel;
-      });
-  }
-
-  function loadTicketKml(ttId) {
-    var info = document.getElementById('countInfo');
-    info.textContent = 'Mencari KML untuk tiket ' + ttId + '...';
-    fetch(GAS_URL + '?action=getTicketKml&ttId=' + encodeURIComponent(ttId))
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res.ok) throw new Error(res.error || 'Gagal membaca KML tiket');
-        if (!res.data || !res.data.found) {
-          info.textContent = 'Tiket ' + ttId + ' tidak memiliki KML.';
-          return;
-        }
-        clearRoute();
-        var lyr = appendKmlString(res.data.kml, ttId + ' - ' + res.data.name, '#c0392b');
-        if (lyr.getBounds().isValid()) map.fitBounds(lyr.getBounds(), { padding: [30, 30] });
-        info.textContent = 'Jalur KML tiket ' + ttId + ' tampil';
-      })
-      .catch(function (err) {
-        console.error('loadTicketKml gagal:', err);
-        info.textContent = 'Tidak bisa memuat KML tiket ' + ttId;
-      });
-  }
-
-  document.getElementById('kmlInput').addEventListener('change', function (e) {
-    var file = e.target.files[0];
-    if (!file) return;
-    var name = file.name.toLowerCase();
-    var renderLocal = function (kmlText) {
-      clearRoute();
-      var lyr = appendKmlString(kmlText, file.name, '#2980b9');
-      if (lyr.getBounds().isValid()) map.fitBounds(lyr.getBounds(), { padding: [30, 30] });
-    };
-    if (name.endsWith('.kmz')) {
-      JSZip.loadAsync(file).then(function (zip) {
-        var kmlFile = Object.keys(zip.files).find(function (f) { return f.toLowerCase().endsWith('.kml'); });
-        if (!kmlFile) { alert('File .kml tidak ditemukan di dalam KMZ.'); return; }
-        return zip.files[kmlFile].async('string');
-      }).then(function (kmlText) {
-        if (kmlText) renderLocal(kmlText);
-      }).catch(function (err) { alert('Gagal membaca KMZ: ' + err.message); });
-    } else {
-      var reader = new FileReader();
-      reader.onload = function (ev) { renderLocal(ev.target.result); };
-      reader.readAsText(file);
+    if (layer.getBounds().isValid()) {
+      map.fitBounds(layer.getBounds(), { padding: [40, 40] });
     }
-    e.target.value = '';
-  });
-
-  function renderMarkers(filterStatus) {
-    markerGroup.clearLayers();
-    var filtered = allPoints.filter(function (p) {
-      return filterStatus === 'ALL' || p.status === filterStatus;
-    });
-    filtered.forEach(function (p) {
-      var color = statusColor(p.status);
-      var m = L.circleMarker([p.lat, p.lng], {
-        radius: 9, fillColor: color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9
-      }).addTo(markerGroup);
-
-      var slideHtml = p.slideUrl
-        ? '<br><a href="' + p.slideUrl + '" target="_blank" style="color:#1F4E78;font-weight:bold;">📊 Buka Laporan Slides</a>'
-        : '';
-      var routeBtnHtml = p.kmlUrl
-        ? '<br><button class="btn-route" onclick="loadTicketRoute(\'' + p.kmlUrl.replace(/'/g, "\\'") + '\', \'' + p.ttId.replace(/'/g, "\\'") + '\')">🛣️ Tampilkan Jalur TT Ini</button>'
-        : '';
-
-      var html =
-        '<div class="popup-box">' +
-          '<div class="popup-title">' + p.label + '</div>' +
-          '<span class="badge" style="background:' + color + '">' + (p.status || '-') + '</span> ' +
-          (p.kategori ? '<b>' + p.kategori + '</b>' : '') + '<br>' +
-          '<b>Subject:</b> ' + (p.issue || '-') + '<br>' +
-          '<b>PIC:</b> ' + (p.pic || '-') + '<br>' +
-          '<b>Tikor:</b> ' + p.lat + ', ' + p.lng + '<br>' +
-          '<a href="https://www.google.com/maps?q=' + p.lat + ',' + p.lng + '" target="_blank" style="display:inline-block;margin-top:6px;color:#c0392b;font-weight:bold;">🧭 Navigasi Google Maps</a>' +
-          slideHtml + routeBtnHtml +
-        '</div>';
-      m.bindPopup(html);
-    });
-    document.getElementById('countInfo').textContent = filtered.length + ' titik';
+    document.getElementById('statusBanner').textContent = '✅ Jalur KMZ tampil: ' + label;
   }
 
-  function setFilter(status, btn) {
-    document.querySelectorAll('.toolbar button').forEach(function (b) { b.classList.remove('active'); });
-    btn.classList.add('active');
-    renderMarkers(status);
-  }
-
-  fetch(GAS_URL + '?action=getMapData')
-    .then(function (r) { return r.json(); })
-    .then(function (res) {
-      if (!res.ok) throw new Error(res.error || 'Gagal memuat');
-      allPoints = res.data || [];
-      renderMarkers('ALL');
-    })
-    .catch(function (err) {
-      document.getElementById('countInfo').textContent = 'Gagal memuat titik';
-      console.error(err);
-    });
-
-  (function handleQueryParams() {
+  // LOGIKA OTOMATIS SAAT PETA DIBUKA
+  (function autoLoadOnOpen() {
     var params = new URLSearchParams(window.location.search);
-    var tt = params.get('tt');
-    if (tt) {
-      setTimeout(function () { loadTicketKml(tt); }, 1200);
-    } else {
-      loadMasterFolder();
-    }
-  })();
+    var tt = params.get('tt') || '';
+    var subj = params.get('subject') || '';
 
-  var legend = L.control({ position: 'bottomright' });
-  legend.onAdd = function () {
-    var div = L.DomUtil.create('div', 'legend');
-    div.innerHTML = '<b>Keterangan</b><br>' +
-      '<span style="color:#c0392b;">●</span> Open<br>' +
-      '<span style="color:#e67e22;">●</span> On Progress<br>' +
-      '<span style="color:#1e8e4e;">●</span> Closed (Histori)<br>' +
-      '<span style="color:#2980b9;font-weight:bold;">━━</span> Jalur Master KML/KMZ';
-    return div;
-  };
-  legend.addTo(map);
+    // Jika tidak ada di URL, cek localStorage dari form
+    if (!tt && !subj) {
+      try {
+        var st = JSON.parse(localStorage.getItem('planprogres_form_state_v7') || '{}');
+        tt = st.ttId || '';
+        subj = st.issue || '';
+      } catch(e){}
+    }
+
+    if (!tt && !subj) {
+      document.getElementById('statusBanner').textContent = 'Ketik Subject di form lalu klik Buka Peta Trace.';
+      return;
+    }
+
+    document.getElementById('statusBanner').textContent = '⏳ Mencari & memuat KMZ otomatis...';
+
+    // Panggil server: getTicketKml (cek sheet dulu, kalau kosong auto-match dari subject)
+    fetch(GAS_URL + '?action=getTicketKml&ttId=' + encodeURIComponent(tt) + '&subject=' + encodeURIComponent(subj))
+      .then(r => r.json())
+      .then(res => {
+        if (res.ok && res.data && res.data.found && res.data.kml) {
+          renderKml(res.data.kml, res.data.name);
+        } else {
+          document.getElementById('statusBanner').textContent = '⚠️ KMZ tidak ditemukan untuk Subject ini.';
+        }
+      })
+      .catch(err => {
+        document.getElementById('statusBanner').textContent = '❌ Gagal memuat KMZ.';
+      });
+  })();
 </script>
 </body>
 </html>
