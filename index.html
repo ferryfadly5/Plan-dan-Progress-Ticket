@@ -35,7 +35,6 @@
     <h1>Berikut Plan dan Progres Ticket</h1>
     <p style="margin:4px 0 0;font-size:12px;opacity:.85">Form input gangguan &amp; tindakan perbaikan</p>
   </div>
-  <!-- Tombol langsung buka peta otomatis dengan TT & Subject saat ini -->
   <button onclick="bukaPetaOtomatis()" class="btn-map">🗺️ Buka Peta Trace</button>
 </header>
 
@@ -54,9 +53,8 @@
       </div>
       <div class="full">
         <label>Subject *</label>
-        <input id="issue" placeholder="Ketik Subject (cth: Indo Citra - Pasar Sambu)..." autocomplete="off">
+        <input id="issue" placeholder="Ketik Subject (cth: Umar Bakri Karang Rejo)..." autocomplete="off">
         <div class="hint">KMZ akan otomatis muncul dan langsung tampil di Peta saat Anda klik "Buka Peta Trace".</div>
-        <!-- TIDAK ADA DROPDOWN MANUAL LAGI -->
         <div id="kmlPreview" class="kml-box"></div>
       </div>
       <div>
@@ -114,7 +112,7 @@
 
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
-var LS_KEY = 'planprogres_form_state_v7';
+var LS_KEY = 'planprogres_form_state_v8';
 
 function $(id){ return document.getElementById(id); }
 function api(action, payload) {
@@ -134,7 +132,6 @@ var detectedKmlUrl = '';
 var detectedKmlName = '';
 var kmlTimer = null;
 
-// 1. AUTO-SAVE STATE AGAR TIDAK HILANG SAAT BALIK DARI PETA
 function saveState() {
   var st = {
     ttId: $('ttId').value, issue: $('issue').value,
@@ -155,7 +152,6 @@ function restoreState() {
   } catch(e){}
 }
 
-// 2. AUTO-MATCH SAAT SUBJECT DIKETIK
 $('issue').addEventListener('input', function() {
   clearTimeout(kmlTimer);
   var subj = this.value.trim();
@@ -168,7 +164,7 @@ $('issue').addEventListener('input', function() {
       if (r && r.found) {
         detectedKmlUrl = r.url;
         detectedKmlName = r.name;
-        renderKml('found', r.name, Math.round((r.score||0)*100));
+        renderKml('found', r.name, Math.round((r.score||1)*100));
         saveState();
       } else {
         detectedKmlUrl = '';
@@ -177,7 +173,7 @@ $('issue').addEventListener('input', function() {
     }).catch(function() {
       renderKml('notfound', '', 0);
     });
-  }, 600);
+  }, 500);
 });
 
 function renderKml(state, name, pct) {
@@ -188,11 +184,10 @@ function renderKml(state, name, pct) {
     box.innerHTML = '✅ <b>KMZ Terdeteksi Otomatis:</b> ' + name +
       '<br><a href="map.html?tt=' + encodeURIComponent($('ttId').value) + '&subject=' + encodeURIComponent($('issue').value) + '">🗺️ Buka Peta Sekarang</a>';
   } else if (state === 'notfound') {
-    box.innerHTML = '⚠️ KMZ belum ketemu. Pastikan ejaan Subject sesuai nama lokasi di Drive.';
+    box.innerHTML = '⚠️ KMZ belum ketemu. Coba ketik nama lokasi yang ada di Google Drive.';
   }
 }
 
-// 3. KLIK "BUKA PETA TRACE" LANGSUNG BAWA TT & SUBJECT KE MAP.HTML
 function bukaPetaOtomatis() {
   var tt = $('ttId').value.trim();
   var subj = $('issue').value.trim();
@@ -201,7 +196,6 @@ function bukaPetaOtomatis() {
   window.open(url, '_blank');
 }
 
-// 4. SAAT LOKET TT DI-LOOKUP, AUTO CARI KMZ DARI SUBJECT TIKET
 $('ttId').addEventListener('blur', function() {
   var tt = this.value.trim();
   if (!tt) return;
