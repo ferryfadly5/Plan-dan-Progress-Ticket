@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+  <title>Peta Trace Gangguan & Tikor FO</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root { --primary: #1F4E78; --danger: #c0392b; --warn: #e67e22; --ok: #1e8e4e; }
+    body, html { margin: 0; padding: 0; height: 100%; font-family: Arial, sans-serif; }
+    header {
+      background: var(--primary); color: #fff; padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 16px; }
+    .btn-back {
+      background: #fff; color: var(--primary); text-decoration: none;
+      padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold;
+    }
+    .toolbar {
+      display: flex; gap: 6px; padding: 8px 12px; background: #f4f6f9;
+      border-bottom: 1px solid #dde2ea; flex-wrap: wrap; align-items: center; font-size: 12px;
+    }
+    .toolbar button {
+      border: 1px solid #ccc; background: #fff; border-radius: 16px;
+      padding: 4px 10px; font-size: 12px; cursor: pointer;
+    }
+    .toolbar button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    #map { height: calc(100vh - 88px); width: 100%; }
+    .popup-box { font-size: 12px; line-height: 1.5; max-width: 240px; }
+    .popup-title { font-weight: bold; font-size: 13px; color: var(--primary); margin-bottom: 4px; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; color: #fff; font-size: 10px; font-weight: bold; }
+    .legend {
+      background: #fff; padding: 8px 10px; border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25); font-size: 11px; line-height: 1.8;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Peta Trace Tikor Gangguan</h1>
+  <a href="index.html" class="btn-back">← Kembali ke Form</a>
+</header>
+
+<div class="toolbar">
+  <span>Filter Status:</span>
+  <button class="active" onclick="setFilter('ALL', this)">Semua</button>
+  <button onclick="setFilter('Open', this)">Open</button>
+  <button onclick="setFilter('On Progress', this)">On Progress</button>
+  <button onclick="setFilter('Closed', this)">Closed</button>
+  <span id="countInfo" style="margin-left:auto;color:#555;">Memuat data...</span>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
+
+  var map = L.map('map').setView([3.65, 98.67], 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  var layerGroup = L.layerGroup().addTo(map);
+  var allPoints = [];
+
+  function statusColor(status) {
+    if (status === 'Open') return '#c0392b';
+    if (status === 'On Progress') return '#e67e22';
+    return '#1e8e4e';
+  }
+
+  function renderMarkers(filterStatus) {
+    layerGroup.clearLayers();
+    var filtered = allPoints.filter(function (p) {
+      return filterStatus === 'ALL' || p.status === filterStatus;
+    });
+
+    filtered.forEach(function (p) {
+      var color = statusColor(p.status);
+      var m = L.circleMarker([p.lat, p.lng], {
+        radius: 9, fillColor: color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9
+      }).addTo(layerGroup);
+
+      var slideHtml = p.slideUrl
+        ? '<br><a href="' + p.slideUrl + '" target="_blank" style="color:#1F4E78;font-weight:bold;">📊 Buka Laporan Slides</a>'
+        : '';
+
+      var html =
+        '<div class="popup-box">' +
+          '<div class="popup-title">' + p.label + '</div>' +
+          '<span class="badge" style="background:' + color + '">' + (p.status || '-') + '</span> ' +
+          (p.kategori ? '<b>' + p.kategori + '</b>' : '') + '<br>' +
+          '<b>Subject:</b> ' + (p.issue || '-') + '<br>' +
+          '<b>PIC:</b> ' + (p.pic || '-') + '<br>' +
+          '<b>Tikor:</b> ' + p.lat + ', ' + p.lng + '<br>' +
+          '<a href="https://www.google.com/maps?q=' + p.lat + ',' + p.lng + '" target="_blank" style="display:inline-block;margin-top:6px;color:#c0392b;font-weight:bold;">🧭 Navigasi Google Maps</a>' +
+          slideHtml +
+        '</div>';
+      m.bindPopup(html);
+    });
+
+    document.getElementById('countInfo').textContent = filtered.length + ' titik';
+    if (filtered.length > 0 && filterStatus === 'ALL') {
+      var bounds = L.latLngBounds(filtered.map(function (p) { return [p.lat, p.lng]; }));
+      map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+    }
+  }
+
+  function setFilter(status, btn) {
+    document.querySelectorAll('.toolbar button').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    renderMarkers(status);
+  }
+
+  fetch(GAS_URL + '?action=getMapData')
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res.ok) throw new Error(res.error || 'Gagal memuat');
+      allPoints = res.data || [];
+      renderMarkers('ALL');
+    })
+    .catch(function (err) {
+      document.getElementById('countInfo').textContent = 'Gagal memuat peta';
+      console.error(err);
+    });
+
+  var legend = L.control({ position: 'bottomright' });
+  legend.onAdd = function () {
+    var div = L.DomUtil.create('div', 'legend');
+    div.innerHTML = '<b>Status Tiket</b><br>' +
+      '<span style="color:#c0392b;">●</span> Open<br>' +
+      '<span style="color:#e67e22;">●</span> On Progress<br>' +
+      '<span style="color:#1e8e4e;">●</span> Closed (Histori)';
+    return div;
+  };
+  legend.addTo(map);
+</script>
+</body>
+</html>
