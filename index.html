@@ -76,7 +76,6 @@
   .custom-options div:hover,.custom-options div:active,.custom-options div:focus{background:#e8f0f8;color:var(--primary);font-weight:bold;outline:none}
   .custom-dropdown input{cursor:text}
 
-  /* ===== KML PREVIEW BOX ===== */
   .kml-box{
     margin-top:10px;padding:10px 12px;border-radius:8px;font-size:12px;
     border:1px dashed var(--line);background:#f7f9fc;transition:all .2s;
@@ -87,7 +86,6 @@
   .kml-box .kml-name{font-weight:bold;word-break:break-all}
   .kml-box a{margin-left:6px;color:var(--primary);font-weight:bold;text-decoration:underline}
 
-  /* ===== TOAST ===== */
   #toast{
     position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);
     background:#1c2430;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;
@@ -131,9 +129,15 @@
         </div>
         <div class="full">
           <label>Subject <span class="req">*</span></label>
-          <input id="issue" placeholder="contoh: 2 Core DWDM Nokia ... Down" autocomplete="off">
+          <input id="issue" placeholder="contoh: Umar Bakri Karang Rejo" autocomplete="off">
           <div class="hint">KML/KMZ di folder master akan dicocokkan otomatis berdasarkan Subject.</div>
           <div id="kmlPreview" class="kml-box" style="display:none"></div>
+          <div id="kmlManualWrap" style="margin-top:8px;display:none">
+            <label style="font-size:12px;color:var(--muted)">Atau pilih KML/KMZ manual dari folder master:</label>
+            <select id="kmlManual" onchange="pilihKmlManual(this.value)" style="font-size:14px">
+              <option value="">-- Pilih file KML/KMZ --</option>
+            </select>
+          </div>
         </div>
         <div>
           <label>Down time (Start) <span class="req">*</span></label>
@@ -254,7 +258,6 @@
 // ===========================================================================
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
 
-// Kunci localStorage untuk auto-save state form
 var LS_KEY = 'planprogres_form_state_v1';
 
 function api(action, payload) {
@@ -267,7 +270,7 @@ function api(action, payload) {
       .then(function (r) { return r.text(); })
       .then(function (t) {
         var j;
-        try { j = JSON.parse(t); } catch (e) { return reject(new Error('Respons tidak valid dari server: ' + t.slice(0, 200))); }
+        try { j = JSON.parse(t); } catch (e) { return reject(new Error('Respons tidak valid: ' + t.slice(0, 200))); }
         if (!j.ok) return reject(new Error(j.error || 'Terjadi kesalahan di server.'));
         resolve(j.data);
       })
@@ -279,9 +282,6 @@ function $(id) { return document.getElementById(id); }
 function v(id) { return $(id).value; }
 function pad(n){ return (n<10?'0':'')+n; }
 
-// ===========================================================================
-// TOAST
-// ===========================================================================
 var toastTimer = null;
 function toast(msg) {
   var el = $('toast');
@@ -291,9 +291,6 @@ function toast(msg) {
   toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3000);
 }
 
-// ===========================================================================
-// STATE
-// ===========================================================================
 var photos = [];
 var picData = [];
 var actionData = [];
@@ -307,14 +304,11 @@ var restoredAuto = false;
 var nextStart = null;
 var LOCK_IDS = ['issue', 'startTime', 'dispatchUrc', 'problem'];
 
-// KML preview state
 var kmlPreviewTimer = null;
 var detectedKmlUrl = '';
 var detectedKmlName = '';
 
-// ===========================================================================
-// AUTO-SAVE STATE (localStorage)
-// ===========================================================================
+// ================= AUTO-SAVE STATE =================
 function collectState() {
   var actions = [];
   document.querySelectorAll('#actions .action').forEach(function (a) {
@@ -351,9 +345,7 @@ function collectState() {
 function saveStateDebounced() {
   clearTimeout(saveStateDebounced._t);
   saveStateDebounced._t = setTimeout(function () {
-    try {
-      localStorage.setItem(LS_KEY, JSON.stringify(collectState()));
-    } catch (e) { /* storage penuh atau tidak tersedia */ }
+    try { localStorage.setItem(LS_KEY, JSON.stringify(collectState())); } catch (e) {}
   }, 400);
 }
 
@@ -384,10 +376,9 @@ function restoreState() {
   detectedKmlUrl = st.detectedKmlUrl || '';
   detectedKmlName = st.detectedKmlName || '';
 
-  // Restore actions
   if (st.actions && st.actions.length) {
     $('actions').innerHTML = '';
-    st.actions.forEach(function (a, idx) {
+    st.actions.forEach(function (a) {
       addRow();
       var rows = document.querySelectorAll('#actions .action');
       var row = rows[rows.length - 1];
@@ -400,11 +391,10 @@ function restoreState() {
   }
   recalc();
 
-  // Tampilkan notifikasi
   if (st.savedAt) {
     var age = Math.round((Date.now() - st.savedAt) / 60000);
     if (age < 60 * 24) {
-      showMsg('info', '📌 Draft otomatis dipulihkan dari ' + (age < 1 ? 'baru saja' : age + ' menit lalu') + '. Klik Simpan untuk finalisasi.', true);
+      showMsg('info', '📌 Draft otomatis dipulihkan dari ' + (age < 1 ? 'baru saja' : age + ' menit lalu') + '.', true);
     }
   }
   return true;
@@ -414,9 +404,6 @@ function clearState() {
   try { localStorage.removeItem(LS_KEY); } catch (e) {}
 }
 
-// ===========================================================================
-// MSG
-// ===========================================================================
 function showMsg(type, text, keep) {
   var el = $('msg');
   el.className = type;
@@ -427,9 +414,7 @@ function showMsg(type, text, keep) {
   }
 }
 
-// ===========================================================================
-// DROPDOWN
-// ===========================================================================
+// ================= DROPDOWN =================
 function ddList(id) { return id === 'pic' ? picData : issueData; }
 
 function openDropdown(id) {
@@ -497,7 +482,7 @@ function ddBlur(id) {
     var part = list.filter(function (x) { return x.toLowerCase().indexOf(val.toLowerCase()) !== -1; });
     if (part.length === 1) { el.value = part[0]; return; }
     el.value = '';
-    showMsg('err', '"' + val + '" tidak ada di daftar ' + (id === 'pic' ? 'PIC' : 'Issue') + '. Pilih dari daftar yang muncul.');
+    showMsg('err', '"' + val + '" tidak ada di daftar ' + (id === 'pic' ? 'PIC' : 'Issue') + '.');
   }, 150);
 }
 document.addEventListener('click', function (e) {
@@ -506,9 +491,7 @@ document.addEventListener('click', function (e) {
   }
 });
 
-// ===========================================================================
-// INIT
-// ===========================================================================
+// ================= INIT =================
 api('getInitData').then(function (d) {
   var restored = restoreState();
   if (!restored) {
@@ -525,27 +508,24 @@ api('getInitData').then(function (d) {
   issueData = d.issues || [];
   actionData = d.actionList || [];
 
-  // Setelah dropdown terisi, cek apakah ada draft ttId yang perlu di-lookup ulang
   if ($('ttId').value && !loadedTT) {
-    // trigger lookup tanpa menunggu blur
     setTimeout(function () { $('ttId').dispatchEvent(new Event('blur')); }, 500);
   }
-  // Jika sudah ada KML terdeteksi, tampilkan
   if (detectedKmlUrl) renderKmlPreview('found', detectedKmlName, detectedKmlUrl);
+
+  // Muat daftar KML manual
+  muatDaftarKmlManual();
 }).catch(function (e) {
   showMsg('err', 'Gagal memuat data awal: ' + e.message);
   restoreState();
 });
 
-// Inisialisasi baris action
 if (!document.querySelector('#actions .action')) {
   addRow();
   unlockAll(false);
 }
 
-// ===========================================================================
-// EVENT BINDING AUTO-SAVE
-// ===========================================================================
+// ================= AUTO-SAVE BIND =================
 ['ttId','issue','startTime','dispatchUrc','restoredTime','impact','problem',
  'pic','issueKategori','tikor','tikor2','inputBy','status','region'].forEach(function (id) {
   var el = $(id);
@@ -555,9 +535,7 @@ if (!document.querySelector('#actions .action')) {
   }
 });
 
-// ===========================================================================
-// AUTO-PREVIEW KML SAAT SUBJECT DIKETIK
-// ===========================================================================
+// ================= AUTO-PREVIEW KML =================
 $('issue').addEventListener('input', function () {
   clearTimeout(kmlPreviewTimer);
   var subj = this.value.trim();
@@ -567,7 +545,6 @@ $('issue').addEventListener('input', function () {
     detectedKmlName = '';
     return;
   }
-  // Jangan preview kalau tiket sudah Closed
   if (ticketClosed) return;
 
   kmlPreviewTimer = setTimeout(function () {
@@ -599,17 +576,16 @@ function renderKmlPreview(state, name, url) {
     box.innerHTML = '⏳ Mencari file KML/KMZ yang cocok dengan Subject...';
   } else if (state === 'found') {
     var tt = $('ttId').value.trim();
-    var petaLink = '';
-    if (tt) {
-      petaLink = '<a href="map.html?tt=' + encodeURIComponent(tt) + '&preview=1" target="_blank">🗺️ Lihat Jalur di Peta</a>';
-    }
+    var petaLink = tt
+      ? '<a href="map.html?tt=' + encodeURIComponent(tt) + '&preview=1" target="_blank">🗺️ Lihat Jalur di Peta</a>'
+      : '';
     box.innerHTML =
       '✅ <b>KML/KMZ ditemukan:</b> <span class="kml-name">' + escapeHtml(name) + '</span>' +
       '<br><span style="font-size:11px;">Link ini akan otomatis tersimpan ke tiket saat Anda klik Simpan.</span>' +
       petaLink;
   } else if (state === 'notfound') {
-    box.innerHTML = '⚠️ Tidak ada file KML/KMZ yang cocok dengan Subject. ' +
-      'Pastikan nama file di folder master mengandung kata kunci Subject.';
+    box.innerHTML = '⚠️ Tidak ada file KML/KMZ yang cocok otomatis. ' +
+      'Gunakan dropdown <b>"Pilih file KML/KMZ"</b> di bawah untuk memilih manual.';
   }
 }
 
@@ -617,9 +593,36 @@ function escapeHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
-// ===========================================================================
-// LOCK / UNLOCK
-// ===========================================================================
+// ================= DROPDOWN KML MANUAL =================
+function muatDaftarKmlManual() {
+  api('listMasterKml').then(function(list) {
+    var sel = $('kmlManual');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">-- Pilih file KML/KMZ --</option>';
+    (list || []).forEach(function(item) {
+      var opt = document.createElement('option');
+      opt.value = item.url;
+      opt.textContent = item.name;
+      sel.appendChild(opt);
+    });
+    $('kmlManualWrap').style.display = 'block';
+  }).catch(function(e) {
+    console.error('Gagal muat daftar KML:', e);
+  });
+}
+
+function pilihKmlManual(url) {
+  if (!url) return;
+  var sel = $('kmlManual');
+  var name = sel.options[sel.selectedIndex].textContent;
+  detectedKmlUrl = url;
+  detectedKmlName = name;
+  renderKmlPreview('found', name, url);
+  saveStateDebounced();
+  toast('✅ KML dipilih manual: ' + name);
+}
+
+// ================= LOCK / UNLOCK =================
 function lockEl(el, lock) {
   if (!el) return;
   el.readOnly = lock;
@@ -641,9 +644,7 @@ function unlockAll(clearLoaded) {
 }
 function updateSaveBtn() { $('btnSave').disabled = saving || ticketClosed; }
 
-// ===========================================================================
-// LOOKUP TIKET
-// ===========================================================================
+// ================= LOOKUP TIKET =================
 $('ttId').addEventListener('blur', function () {
   var self = this;
   setTimeout(function () {
@@ -676,7 +677,6 @@ $('ttId').addEventListener('blur', function () {
         tk2.value = res.tikor2 || '';
         if (res.tikor2) { showTikor2(); lockEl(tk2, true); } else { lockEl(tk2, false); }
 
-        // Tampilkan KML yang sudah tersimpan di tiket
         if (res.kmlUrl) {
           detectedKmlUrl = res.kmlUrl;
           detectedKmlName = 'KML tersimpan di tiket';
@@ -698,7 +698,7 @@ $('ttId').addEventListener('blur', function () {
         updateSaveBtn();
         applyNextStart(res.nextStart);
         $('status').value = (res.status === 'Open' || !res.status) ? 'On Progress' : res.status;
-        showMsg('ok', 'Tiket ditemukan! Isi Action baru. Jika suspect sudah ketemu, klik Ambil Tikor.');
+        showMsg('ok', 'Tiket ditemukan! Isi Action baru.');
         $('actions').scrollIntoView({ behavior: 'smooth', block: 'center' });
         saveStateDebounced();
       } else if (res && res.ok === false) {
@@ -719,9 +719,7 @@ $('ttId').addEventListener('blur', function () {
   }, 250);
 });
 
-// ===========================================================================
-// RESTORED TIME AUTO
-// ===========================================================================
+// ================= RESTORED TIME =================
 function autoRestored() {
   if (v('status') !== 'Closed' || v('restoredTime')) return;
   var val = '', last = null;
@@ -749,9 +747,7 @@ $('status').addEventListener('change', function () {
 });
 $('restoredTime').addEventListener('input', function () { restoredAuto = false; });
 
-// ===========================================================================
-// NEXT START
-// ===========================================================================
+// ================= NEXT START =================
 function applyNextStart(ns) {
   nextStart = ns || null;
   var first = document.querySelector('#actions .action');
@@ -767,9 +763,7 @@ function applyNextStart(ns) {
   recalc();
 }
 
-// ===========================================================================
-// TIKOR 2
-// ===========================================================================
+// ================= TIKOR =================
 function showTikor2() {
   $('tikor2Wrap').style.display = 'block';
   $('btnAddTikor2').style.display = 'none';
@@ -792,16 +786,14 @@ function ambilTikor(n) {
       saveStateDebounced();
     },
     function (err) {
-      alert('Gagal mengambil lokasi: ' + err.message + '\nPastikan izin lokasi diaktifkan.');
+      alert('Gagal mengambil lokasi: ' + err.message);
       btn.innerHTML = old; btn.disabled = false;
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );
 }
 
-// ===========================================================================
-// HITUNG DURASI
-// ===========================================================================
+// ================= RECALC =================
 function toMin(t) {
   if (!t) return 0;
   var p = t.split(':');
@@ -827,45 +819,24 @@ function fmtDur(m) {
 function recalc() {
   var st = v('startTime'), rs = v('restoredTime');
   var durMin = 0, holdMin = 0, totalMin = 0;
-  var diffHints = [];
 
   if (st && rs) {
     var t1 = new Date(st), t2 = new Date(rs);
     if (t2 > t1) durMin = Math.round((t2 - t1) / 60000);
   }
 
-  document.querySelectorAll('#actions .action').forEach(function (a, idx) {
-    var d = a.querySelector('.a-date').value,
-        s = a.querySelector('.a-start').value,
-        e = a.querySelector('.a-end').value,
+  document.querySelectorAll('#actions .action').forEach(function (a) {
+    var s = a.querySelector('.a-start').value, e = a.querySelector('.a-end').value,
         hold = a.querySelector('.a-hold').checked;
     var m = diffMin(s, e);
     a.querySelector('.a-dur').textContent = m + ' menit';
     totalMin += m;
     if (hold) holdMin += m;
-
-    // Deteksi overlap / gap antar action
-    if (idx > 0 && m > 0 && s && e) {
-      var prev = document.querySelectorAll('#actions .action')[idx - 1];
-      var pe = prev.querySelector('.a-end').value, ps = prev.querySelector('.a-start').value, pd = prev.querySelector('.a-date').value;
-      if (pe && pd === d) {
-        var gap = toMin(s) - toMin(pe);
-        if (gap < 0) diffHints.push('Langkah ' + (idx + 1) + ': waktu mulai lebih awal dari langkah sebelumnya (' + gap + ' menit).');
-      }
-    }
   });
 
   $('durOut').textContent = durMin > 0 ? fmtDur(durMin) + ' (' + durMin + ' menit)' : '-';
   $('mttrOut').textContent = durMin > 0 ? fmtDur(Math.max(0, durMin - holdMin)) + ' (' + Math.max(0, durMin - holdMin) + ' menit)' : '-';
   $('totalOut').textContent = fmtDur(totalMin) + ' (' + totalMin + ' menit)';
-
-  // Hint perbedaan total vs durasi
-  var hints = [];
-  if (durMin > 0 && totalMin > 0 && Math.abs(durMin - totalMin) > 5) {
-    hints.push('Total waktu action (' + totalMin + ' menit) berbeda dengan Duration (' + durMin + ' menit). Periksa kembali waktu mulai/selesai.');
-  }
-  if (diffHints.length) hints = hints.concat(diffHints);
-  $('diffHint').textContent = hints.join(' ');
 }
 
 ['startTime', 'restoredTime'].forEach(function (id) { $(id).addEventListener('input', recalc); });
@@ -881,9 +852,7 @@ $('startTime').addEventListener('change', function () {
   }
 });
 
-// ===========================================================================
-// ACTION ROW
-// ===========================================================================
+// ================= ACTION ROW =================
 function addRow() {
   var wrap = $('actions');
   var rows = wrap.querySelectorAll('.action');
@@ -970,9 +939,7 @@ function attachActionSuggest(row) {
   ta.addEventListener('blur', function () { setTimeout(function(){ box.classList.remove('show'); }, 200); });
 }
 
-// ===========================================================================
-// FOTO
-// ===========================================================================
+// ================= FOTO =================
 $('fotos').addEventListener('change', function (e) {
   var files = Array.prototype.slice.call(e.target.files || []);
   if (!files.length) return;
@@ -1038,12 +1005,10 @@ function removePhoto(i) {
   renderThumbs();
 }
 
-// ===========================================================================
-// SAVE
-// ===========================================================================
+// ================= SAVE =================
 function save() {
   if (saving) return;
-  if (ticketClosed) { showMsg('err', 'Tiket sudah CLOSED, tidak bisa menyimpan.'); return; }
+  if (ticketClosed) { showMsg('err', 'Tiket sudah CLOSED.'); return; }
   if (pendingPhotos > 0) { toast('Tunggu foto selesai diproses...'); return; }
 
   var ttId = v('ttId').trim();
@@ -1067,7 +1032,7 @@ function save() {
     if (d && s && e) actions.push({ date: d, start: s, end: e, hold: hold, desc: desc });
   });
   if (!actions.length) {
-    showMsg('err', 'Minimal 1 langkah action (Tanggal, Mulai, Selesai) harus lengkap.');
+    showMsg('err', 'Minimal 1 langkah action lengkap.');
     return;
   }
 
@@ -1078,9 +1043,7 @@ function save() {
   });
 
   var payload = {
-    ttId: ttId,
-    issue: issue,
-    region: region,
+    ttId: ttId, issue: issue, region: region,
     startTime: startTime,
     dispatchUrc: v('dispatchUrc'),
     restoredTime: v('restoredTime'),
@@ -1094,23 +1057,20 @@ function save() {
     status: v('status'),
     actions: actions,
     photos: photoPayloads,
-    kmlUrl: detectedKmlUrl || ''   // <-- KIRIM LINK KML HASIL PREVIEW
+    kmlUrl: detectedKmlUrl || ''
   };
 
   saving = true;
   updateSaveBtn();
-  showMsg('info', 'Menyimpan... Mohon tunggu, laporan sedang dibuat.', true);
+  showMsg('info', 'Menyimpan... Mohon tunggu.', true);
 
   api('submitForm', payload).then(function (res) {
     saving = false;
     updateSaveBtn();
-
     if (!res || !res.ok) {
       showMsg('err', 'Gagal simpan: ' + (res && res.message || 'tidak diketahui'));
       return;
     }
-
-    // Bersihkan state lokal setelah sukses
     clearState();
     photos = [];
     renderThumbs();
@@ -1124,19 +1084,16 @@ function save() {
     showMsg('ok', '✅ Laporan tiket <b>' + escapeHtml(res.ttId) + '</b> berhasil disimpan!' + extra, true);
     toast('✅ Tersimpan!');
 
-    // Sinkronkan state KML di UI
     if (res.kmlUrl && !detectedKmlUrl) {
       detectedKmlUrl = res.kmlUrl;
       renderKmlPreview('found', 'KML tersimpan', res.kmlUrl);
     }
 
-    // Jika Closed, kunci form
     if (res.status === 'Closed') {
       ticketClosed = true;
       $('status').value = 'Closed';
       updateSaveBtn();
     } else {
-      // Reset action supaya siap input berikutnya
       $('actions').innerHTML = '';
       nextStart = res.nextStart || null;
       addRow();
