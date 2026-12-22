@@ -30,7 +30,6 @@
   label{display:block;font-weight:bold;font-size:12px;margin-bottom:4px}
   label .req{color:var(--danger)}
 
-  /* Input & textarea: font-size 16px mencegah auto-zoom di HP */
   input,select,textarea{
     width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;
     font-family:inherit;font-size:16px;background:#fff;color:var(--text);
@@ -66,6 +65,7 @@
   #msg{padding:12px;border-radius:8px;margin-bottom:14px;display:none;font-size:13px}
   #msg.ok{display:block;background:#e6f5ec;color:var(--ok);border:1px solid #b9e2c9}
   #msg.err{display:block;background:#fdecea;color:var(--danger);border:1px solid #f3c1bb}
+  #msg.info{display:block;background:#e8f0f8;color:var(--primary);border:1px solid #b9cde2}
   #msg a{margin-left:10px;font-weight:bold;color:var(--primary)}
 
   .custom-dropdown{position:relative;width:100%}
@@ -75,6 +75,26 @@
   .custom-options div{padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px}
   .custom-options div:hover,.custom-options div:active,.custom-options div:focus{background:#e8f0f8;color:var(--primary);font-weight:bold;outline:none}
   .custom-dropdown input{cursor:text}
+
+  /* ===== KML PREVIEW BOX ===== */
+  .kml-box{
+    margin-top:10px;padding:10px 12px;border-radius:8px;font-size:12px;
+    border:1px dashed var(--line);background:#f7f9fc;transition:all .2s;
+  }
+  .kml-box.found{background:#e6f5ec;border-color:#b9e2c9;color:var(--ok)}
+  .kml-box.searching{background:#fff8e1;border-color:#ffe082;color:#b26a00}
+  .kml-box.notfound{background:#fff3f3;border-color:#f3c1bb;color:var(--danger)}
+  .kml-box .kml-name{font-weight:bold;word-break:break-all}
+  .kml-box a{margin-left:6px;color:var(--primary);font-weight:bold;text-decoration:underline}
+
+  /* ===== TOAST ===== */
+  #toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:#1c2430;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;
+    box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:0;transition:all .3s;z-index:9999;pointer-events:none;
+    max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   @media(max-width:620px){
     .grid{grid-template-columns:1fr}
@@ -111,7 +131,9 @@
         </div>
         <div class="full">
           <label>Subject <span class="req">*</span></label>
-          <input id="issue" placeholder="contoh: 2 Core DWDM Nokia ... Down">
+          <input id="issue" placeholder="contoh: 2 Core DWDM Nokia ... Down" autocomplete="off">
+          <div class="hint">KML/KMZ di folder master akan dicocokkan otomatis berdasarkan Subject.</div>
+          <div id="kmlPreview" class="kml-box" style="display:none"></div>
         </div>
         <div>
           <label>Down time (Start) <span class="req">*</span></label>
@@ -224,11 +246,16 @@
   </form>
 </main>
 
+<div id="toast"></div>
+
 <script>
 // ===========================================================================
-// KONFIGURASI: URL Web App Google Apps Script Anda
+// KONFIGURASI
 // ===========================================================================
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
+
+// Kunci localStorage untuk auto-save state form
+var LS_KEY = 'planprogres_form_state_v1';
 
 function api(action, payload) {
   return new Promise(function (resolve, reject) {
@@ -248,6 +275,25 @@ function api(action, payload) {
   });
 }
 
+function $(id) { return document.getElementById(id); }
+function v(id) { return $(id).value; }
+function pad(n){ return (n<10?'0':'')+n; }
+
+// ===========================================================================
+// TOAST
+// ===========================================================================
+var toastTimer = null;
+function toast(msg) {
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3000);
+}
+
+// ===========================================================================
+// STATE
+// ===========================================================================
 var photos = [];
 var picData = [];
 var actionData = [];
@@ -261,9 +307,129 @@ var restoredAuto = false;
 var nextStart = null;
 var LOCK_IDS = ['issue', 'startTime', 'dispatchUrc', 'problem'];
 
-function $(id) { return document.getElementById(id); }
-function v(id) { return $(id).value; }
+// KML preview state
+var kmlPreviewTimer = null;
+var detectedKmlUrl = '';
+var detectedKmlName = '';
 
+// ===========================================================================
+// AUTO-SAVE STATE (localStorage)
+// ===========================================================================
+function collectState() {
+  var actions = [];
+  document.querySelectorAll('#actions .action').forEach(function (a) {
+    actions.push({
+      date: a.querySelector('.a-date').value,
+      start: a.querySelector('.a-start').value,
+      end: a.querySelector('.a-end').value,
+      hold: a.querySelector('.a-hold').checked,
+      desc: a.querySelector('.a-desc').value
+    });
+  });
+  return {
+    ttId: $('ttId').value,
+    region: $('region').value,
+    issue: $('issue').value,
+    startTime: $('startTime').value,
+    dispatchUrc: $('dispatchUrc').value,
+    restoredTime: $('restoredTime').value,
+    impact: $('impact').value,
+    problem: $('problem').value,
+    pic: $('pic').value,
+    issueKategori: $('issueKategori').value,
+    tikor: $('tikor').value,
+    tikor2: $('tikor2').value,
+    inputBy: $('inputBy').value,
+    status: $('status').value,
+    actions: actions,
+    detectedKmlUrl: detectedKmlUrl,
+    detectedKmlName: detectedKmlName,
+    savedAt: Date.now()
+  };
+}
+
+function saveStateDebounced() {
+  clearTimeout(saveStateDebounced._t);
+  saveStateDebounced._t = setTimeout(function () {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(collectState()));
+    } catch (e) { /* storage penuh atau tidak tersedia */ }
+  }, 400);
+}
+
+function restoreState() {
+  var raw;
+  try { raw = localStorage.getItem(LS_KEY); } catch (e) { return false; }
+  if (!raw) return false;
+  var st;
+  try { st = JSON.parse(raw); } catch (e) { return false; }
+  if (!st) return false;
+
+  $('ttId').value = st.ttId || '';
+  $('region').value = st.region || 'FOP North Sumatera';
+  $('issue').value = st.issue || '';
+  $('startTime').value = st.startTime || '';
+  $('dispatchUrc').value = st.dispatchUrc || '';
+  $('restoredTime').value = st.restoredTime || '';
+  $('impact').value = st.impact || '';
+  $('problem').value = st.problem || '';
+  $('pic').value = st.pic || '';
+  $('issueKategori').value = st.issueKategori || '';
+  $('tikor').value = st.tikor || '';
+  $('tikor2').value = st.tikor2 || '';
+  $('inputBy').value = st.inputBy || '';
+  if (st.status) $('status').value = st.status;
+  if (st.tikor2) showTikor2();
+
+  detectedKmlUrl = st.detectedKmlUrl || '';
+  detectedKmlName = st.detectedKmlName || '';
+
+  // Restore actions
+  if (st.actions && st.actions.length) {
+    $('actions').innerHTML = '';
+    st.actions.forEach(function (a, idx) {
+      addRow();
+      var rows = document.querySelectorAll('#actions .action');
+      var row = rows[rows.length - 1];
+      row.querySelector('.a-date').value = a.date || '';
+      row.querySelector('.a-start').value = a.start || '';
+      row.querySelector('.a-end').value = a.end || '';
+      row.querySelector('.a-hold').checked = !!a.hold;
+      row.querySelector('.a-desc').value = a.desc || '';
+    });
+  }
+  recalc();
+
+  // Tampilkan notifikasi
+  if (st.savedAt) {
+    var age = Math.round((Date.now() - st.savedAt) / 60000);
+    if (age < 60 * 24) {
+      showMsg('info', '📌 Draft otomatis dipulihkan dari ' + (age < 1 ? 'baru saja' : age + ' menit lalu') + '. Klik Simpan untuk finalisasi.', true);
+    }
+  }
+  return true;
+}
+
+function clearState() {
+  try { localStorage.removeItem(LS_KEY); } catch (e) {}
+}
+
+// ===========================================================================
+// MSG
+// ===========================================================================
+function showMsg(type, text, keep) {
+  var el = $('msg');
+  el.className = type;
+  el.innerHTML = text;
+  if (type === 'ok' || type === 'info' || type === 'err') {
+    el.style.display = 'block';
+    if (!keep) setTimeout(function () { el.style.display = 'none'; }, 6000);
+  }
+}
+
+// ===========================================================================
+// DROPDOWN
+// ===========================================================================
 function ddList(id) { return id === 'pic' ? picData : issueData; }
 
 function openDropdown(id) {
@@ -291,7 +457,7 @@ function openDropdown(id) {
       div.setAttribute('role', 'option');
       div.tabIndex = 0;
       div.textContent = val;
-      var pick = function () { $(id).value = val; dd.classList.remove('show'); };
+      var pick = function () { $(id).value = val; dd.classList.remove('show'); saveStateDebounced(); };
       div.onmousedown = function (e) { e.preventDefault(); pick(); };
       div.ontouchstart = function () { pick(); };
       div.onkeydown = function (e) {
@@ -314,7 +480,7 @@ function ddKey(e, id) {
     var f = dd.querySelector('div[tabindex]'); if (f) f.focus();
   } else if (e.key === 'Enter') {
     var first = dd.classList.contains('show') ? dd.querySelector('div[tabindex]') : null;
-    if (first) { e.preventDefault(); $(id).value = first.textContent; dd.classList.remove('show'); }
+    if (first) { e.preventDefault(); $(id).value = first.textContent; dd.classList.remove('show'); saveStateDebounced(); }
   } else if (e.key === 'Escape') {
     dd.classList.remove('show');
   }
@@ -340,8 +506,16 @@ document.addEventListener('click', function (e) {
   }
 });
 
+// ===========================================================================
+// INIT
+// ===========================================================================
 api('getInitData').then(function (d) {
-  $('inputBy').value = d.user || '';
+  var restored = restoreState();
+  if (!restored) {
+    $('inputBy').value = d.user || '';
+  } else if (!$('inputBy').value) {
+    $('inputBy').value = d.user || '';
+  }
   var sel = $('status');
   sel.innerHTML = '';
   d.statuses.forEach(function (s) {
@@ -350,13 +524,102 @@ api('getInitData').then(function (d) {
   picData = d.pics || [];
   issueData = d.issues || [];
   actionData = d.actionList || [];
+
+  // Setelah dropdown terisi, cek apakah ada draft ttId yang perlu di-lookup ulang
+  if ($('ttId').value && !loadedTT) {
+    // trigger lookup tanpa menunggu blur
+    setTimeout(function () { $('ttId').dispatchEvent(new Event('blur')); }, 500);
+  }
+  // Jika sudah ada KML terdeteksi, tampilkan
+  if (detectedKmlUrl) renderKmlPreview('found', detectedKmlName, detectedKmlUrl);
 }).catch(function (e) {
   showMsg('err', 'Gagal memuat data awal: ' + e.message);
+  restoreState();
 });
 
-addRow();
-unlockAll(false);
+// Inisialisasi baris action
+if (!document.querySelector('#actions .action')) {
+  addRow();
+  unlockAll(false);
+}
 
+// ===========================================================================
+// EVENT BINDING AUTO-SAVE
+// ===========================================================================
+['ttId','issue','startTime','dispatchUrc','restoredTime','impact','problem',
+ 'pic','issueKategori','tikor','tikor2','inputBy','status','region'].forEach(function (id) {
+  var el = $(id);
+  if (el) {
+    el.addEventListener('input', saveStateDebounced);
+    el.addEventListener('change', saveStateDebounced);
+  }
+});
+
+// ===========================================================================
+// AUTO-PREVIEW KML SAAT SUBJECT DIKETIK
+// ===========================================================================
+$('issue').addEventListener('input', function () {
+  clearTimeout(kmlPreviewTimer);
+  var subj = this.value.trim();
+  if (subj.length < 5) {
+    renderKmlPreview('', '', '');
+    detectedKmlUrl = '';
+    detectedKmlName = '';
+    return;
+  }
+  // Jangan preview kalau tiket sudah Closed
+  if (ticketClosed) return;
+
+  kmlPreviewTimer = setTimeout(function () {
+    renderKmlPreview('searching', '', '');
+    api('previewKmlBySubject', { subject: subj }).then(function (r) {
+      if (r && r.found) {
+        detectedKmlUrl = r.url;
+        detectedKmlName = r.name;
+        renderKmlPreview('found', r.name, r.url);
+        saveStateDebounced();
+      } else {
+        detectedKmlUrl = '';
+        detectedKmlName = '';
+        renderKmlPreview('notfound', '', '');
+      }
+    }).catch(function (err) {
+      renderKmlPreview('notfound', '', '');
+      console.error('previewKmlBySubject gagal:', err);
+    });
+  }, 800);
+});
+
+function renderKmlPreview(state, name, url) {
+  var box = $('kmlPreview');
+  if (!state) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.className = 'kml-box ' + state;
+  if (state === 'searching') {
+    box.innerHTML = '⏳ Mencari file KML/KMZ yang cocok dengan Subject...';
+  } else if (state === 'found') {
+    var tt = $('ttId').value.trim();
+    var petaLink = '';
+    if (tt) {
+      petaLink = '<a href="map.html?tt=' + encodeURIComponent(tt) + '&preview=1" target="_blank">🗺️ Lihat Jalur di Peta</a>';
+    }
+    box.innerHTML =
+      '✅ <b>KML/KMZ ditemukan:</b> <span class="kml-name">' + escapeHtml(name) + '</span>' +
+      '<br><span style="font-size:11px;">Link ini akan otomatis tersimpan ke tiket saat Anda klik Simpan.</span>' +
+      petaLink;
+  } else if (state === 'notfound') {
+    box.innerHTML = '⚠️ Tidak ada file KML/KMZ yang cocok dengan Subject. ' +
+      'Pastikan nama file di folder master mengandung kata kunci Subject.';
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ===========================================================================
+// LOCK / UNLOCK
+// ===========================================================================
 function lockEl(el, lock) {
   if (!el) return;
   el.readOnly = lock;
@@ -378,13 +641,16 @@ function unlockAll(clearLoaded) {
 }
 function updateSaveBtn() { $('btnSave').disabled = saving || ticketClosed; }
 
+// ===========================================================================
+// LOOKUP TIKET
+// ===========================================================================
 $('ttId').addEventListener('blur', function () {
   var self = this;
   setTimeout(function () {
     var ttId = self.value.trim();
     if (!ttId || ttId === loadedTT) return;
     var seq = ++lookupSeq;
-    showMsg('ok', 'Mengecek database tiket...', true);
+    showMsg('info', 'Mengecek database tiket...', true);
 
     api('getTicketData', { ttId: ttId }).then(function (res) {
       if (seq !== lookupSeq) return;
@@ -410,6 +676,17 @@ $('ttId').addEventListener('blur', function () {
         tk2.value = res.tikor2 || '';
         if (res.tikor2) { showTikor2(); lockEl(tk2, true); } else { lockEl(tk2, false); }
 
+        // Tampilkan KML yang sudah tersimpan di tiket
+        if (res.kmlUrl) {
+          detectedKmlUrl = res.kmlUrl;
+          detectedKmlName = 'KML tersimpan di tiket';
+          renderKmlPreview('found', detectedKmlName, detectedKmlUrl);
+        } else {
+          detectedKmlUrl = '';
+          detectedKmlName = '';
+          renderKmlPreview('', '', '');
+        }
+
         if (res.status === 'Closed') {
           ticketClosed = true;
           $('status').value = 'Closed';
@@ -423,6 +700,7 @@ $('ttId').addEventListener('blur', function () {
         $('status').value = (res.status === 'Open' || !res.status) ? 'On Progress' : res.status;
         showMsg('ok', 'Tiket ditemukan! Isi Action baru. Jika suspect sudah ketemu, klik Ambil Tikor.');
         $('actions').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        saveStateDebounced();
       } else if (res && res.ok === false) {
         showMsg('err', 'Gagal cek tiket: ' + res.message);
       } else {
@@ -432,6 +710,7 @@ $('ttId').addEventListener('blur', function () {
         ticketClosed = false;
         unlockAll(hadLoaded);
         updateSaveBtn();
+        saveStateDebounced();
       }
     }).catch(function (err) {
       if (seq !== lookupSeq) return;
@@ -440,6 +719,9 @@ $('ttId').addEventListener('blur', function () {
   }, 250);
 });
 
+// ===========================================================================
+// RESTORED TIME AUTO
+// ===========================================================================
 function autoRestored() {
   if (v('status') !== 'Closed' || v('restoredTime')) return;
   var val = '', last = null;
@@ -459,6 +741,7 @@ function autoRestored() {
   $('restoredTime').value = val;
   restoredAuto = true;
   recalc();
+  saveStateDebounced();
 }
 $('status').addEventListener('change', function () {
   if (v('status') === 'Closed') autoRestored();
@@ -466,6 +749,9 @@ $('status').addEventListener('change', function () {
 });
 $('restoredTime').addEventListener('input', function () { restoredAuto = false; });
 
+// ===========================================================================
+// NEXT START
+// ===========================================================================
 function applyNextStart(ns) {
   nextStart = ns || null;
   var first = document.querySelector('#actions .action');
@@ -481,6 +767,9 @@ function applyNextStart(ns) {
   recalc();
 }
 
+// ===========================================================================
+// TIKOR 2
+// ===========================================================================
 function showTikor2() {
   $('tikor2Wrap').style.display = 'block';
   $('btnAddTikor2').style.display = 'none';
@@ -500,6 +789,7 @@ function ambilTikor(n) {
       $(tid).value = pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6);
       lockEl($(tid), true);
       btn.innerHTML = '✅ Terkunci'; btn.disabled = false;
+      saveStateDebounced();
     },
     function (err) {
       alert('Gagal mengambil lokasi: ' + err.message + '\nPastikan izin lokasi diaktifkan.');
@@ -507,6 +797,75 @@ function ambilTikor(n) {
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );
+}
+
+// ===========================================================================
+// HITUNG DURASI
+// ===========================================================================
+function toMin(t) {
+  if (!t) return 0;
+  var p = t.split(':');
+  return (+p[0]) * 60 + (+p[1]);
+}
+function addDay(iso) {
+  if (!iso) return '';
+  var d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + 1);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+function diffMin(s, e) {
+  if (!s || !e) return 0;
+  var d = toMin(e) - toMin(s);
+  if (d < 0) d += 1440;
+  return d;
+}
+function fmtDur(m) {
+  var h = Math.floor(m / 60), mm = m % 60;
+  return h + ' jam ' + pad(mm) + ' menit';
+}
+
+function recalc() {
+  var st = v('startTime'), rs = v('restoredTime');
+  var durMin = 0, holdMin = 0, totalMin = 0;
+  var diffHints = [];
+
+  if (st && rs) {
+    var t1 = new Date(st), t2 = new Date(rs);
+    if (t2 > t1) durMin = Math.round((t2 - t1) / 60000);
+  }
+
+  document.querySelectorAll('#actions .action').forEach(function (a, idx) {
+    var d = a.querySelector('.a-date').value,
+        s = a.querySelector('.a-start').value,
+        e = a.querySelector('.a-end').value,
+        hold = a.querySelector('.a-hold').checked;
+    var m = diffMin(s, e);
+    a.querySelector('.a-dur').textContent = m + ' menit';
+    totalMin += m;
+    if (hold) holdMin += m;
+
+    // Deteksi overlap / gap antar action
+    if (idx > 0 && m > 0 && s && e) {
+      var prev = document.querySelectorAll('#actions .action')[idx - 1];
+      var pe = prev.querySelector('.a-end').value, ps = prev.querySelector('.a-start').value, pd = prev.querySelector('.a-date').value;
+      if (pe && pd === d) {
+        var gap = toMin(s) - toMin(pe);
+        if (gap < 0) diffHints.push('Langkah ' + (idx + 1) + ': waktu mulai lebih awal dari langkah sebelumnya (' + gap + ' menit).');
+      }
+    }
+  });
+
+  $('durOut').textContent = durMin > 0 ? fmtDur(durMin) + ' (' + durMin + ' menit)' : '-';
+  $('mttrOut').textContent = durMin > 0 ? fmtDur(Math.max(0, durMin - holdMin)) + ' (' + Math.max(0, durMin - holdMin) + ' menit)' : '-';
+  $('totalOut').textContent = fmtDur(totalMin) + ' (' + totalMin + ' menit)';
+
+  // Hint perbedaan total vs durasi
+  var hints = [];
+  if (durMin > 0 && totalMin > 0 && Math.abs(durMin - totalMin) > 5) {
+    hints.push('Total waktu action (' + totalMin + ' menit) berbeda dengan Duration (' + durMin + ' menit). Periksa kembali waktu mulai/selesai.');
+  }
+  if (diffHints.length) hints = hints.concat(diffHints);
+  $('diffHint').textContent = hints.join(' ');
 }
 
 ['startTime', 'restoredTime'].forEach(function (id) { $(id).addEventListener('input', recalc); });
@@ -522,6 +881,9 @@ $('startTime').addEventListener('change', function () {
   }
 });
 
+// ===========================================================================
+// ACTION ROW
+// ===========================================================================
 function addRow() {
   var wrap = $('actions');
   var rows = wrap.querySelectorAll('.action');
@@ -559,9 +921,19 @@ function addRow() {
       '<div class="custom-options a-opts" role="listbox"></div></div>';
   wrap.appendChild(div);
   attachActionSuggest(div);
-  div.addEventListener('input', recalc);
-  div.addEventListener('change', recalc);
+  div.addEventListener('input', function(){ recalc(); saveStateDebounced(); });
+  div.addEventListener('change', function(){ recalc(); saveStateDebounced(); });
   recalc();
+}
+
+function delRow(btn) {
+  var row = btn.closest('.action');
+  var wrap = $('actions');
+  var rows = wrap.querySelectorAll('.action');
+  if (rows.length <= 1) { toast('Minimal 1 langkah action.'); return; }
+  row.remove();
+  recalc();
+  saveStateDebounced();
 }
 
 function attachActionSuggest(row) {
@@ -585,6 +957,7 @@ function attachActionSuggest(row) {
         ta.focus();
         ta.setSelectionRange(ta.value.length, ta.value.length);
         skip = false;
+        saveStateDebounced();
       };
       d.onmousedown = pick;
       d.ontouchstart = pick;
@@ -592,281 +965,191 @@ function attachActionSuggest(row) {
     });
     box.classList.add('show');
   };
-  ta.addEventListener('focus', show);
   ta.addEventListener('input', show);
-  ta.addEventListener('blur', function () { setTimeout(function () { box.classList.remove('show'); }, 150); });
+  ta.addEventListener('focus', show);
+  ta.addEventListener('blur', function () { setTimeout(function(){ box.classList.remove('show'); }, 200); });
 }
 
-function delRow(btn) {
-  var wrap = $('actions');
-  var a = btn.closest('.action');
-  if (wrap.querySelectorAll('.action').length === 1) {
-    a.querySelectorAll('input').forEach(function (i) { i.value = ''; i.checked = false; });
-    a.querySelector('textarea').value = '';
-  } else {
-    a.remove();
-  }
-  recalc();
-}
-
-function toMin(t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; }
-function rowDur(s, e) {
-  if (!s || !e) return 0;
-  var d = toMin(e) - toMin(s);
-  return d < 0 ? d + 1440 : d;
-}
-function addDay(iso) {
-  var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-function pad(n) { return (n < 10 ? '0' : '') + n; }
-function fmtDur(sec) {
-  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-  return pad(h) + ' Hours ' + m + ' Minutes ' + s + ' Second (' + (sec / 60).toFixed(2) + ' Minute)';
-}
-
-function recalc() {
-  var total = 0, hold = 0;
-  document.querySelectorAll('#actions .action').forEach(function (a) {
-    var d = rowDur(a.querySelector('.a-start').value, a.querySelector('.a-end').value);
-    a.querySelector('.a-dur').textContent = d + ' menit';
-    total += d;
-    if (a.querySelector('.a-hold').checked) hold += d;
-  });
-  $('totalOut').textContent = Math.floor(total / 60) + ' jam ' + pad(total % 60) + ' menit (' + total + ' menit)';
-
-  var st = v('startTime'), rt = v('restoredTime');
-  var durEl = $('durOut'), mttrEl = $('mttrOut'), hint = $('diffHint');
-  hint.textContent = '';
-  if (st && rt) {
-    var sec = Math.round((new Date(rt) - new Date(st)) / 1000);
-    if (sec < 0) {
-      durEl.textContent = 'Restored Time lebih awal dari Start Time!';
-      mttrEl.textContent = '-';
-    } else {
-      durEl.textContent = fmtDur(sec);
-      mttrEl.textContent = hold > 0 ? fmtDur(Math.max(0, sec - hold * 60)) : '-';
-      var diff = Math.round(sec / 60) - total;
-      if (total > 0 && Math.abs(diff) > 1)
-        hint.textContent = 'Catatan: total langkah berbeda ' + Math.abs(diff) + ' menit dari Duration tiket (' +
-          (diff > 0 ? 'ada waktu belum tercatat' : 'langkah melebihi durasi') + ').';
-    }
-  } else {
-    durEl.textContent = '-'; mttrEl.textContent = '-';
-  }
-}
-
+// ===========================================================================
+// FOTO
+// ===========================================================================
 $('fotos').addEventListener('change', function (e) {
-  Array.prototype.forEach.call(e.target.files, compress);
+  var files = Array.prototype.slice.call(e.target.files || []);
+  if (!files.length) return;
+  if (photos.length + files.length > 6) {
+    toast('Maksimal 6 foto total.');
+    files = files.slice(0, 6 - photos.length);
+  }
+  files.forEach(function (file) {
+    pendingPhotos++;
+    compressImage(file).then(function (dataUrl) {
+      photos.push({ dataUrl: dataUrl });
+      renderThumbs();
+      pendingPhotos--;
+    }).catch(function (err) {
+      toast('Gagal proses foto: ' + err.message);
+      pendingPhotos--;
+    });
+  });
   e.target.value = '';
 });
 
-function compress(file) {
-  if (photos.length >= 6) { alert('Maksimal 6 foto per submit.'); return; }
-  pendingPhotos++;
-  var done = function () { pendingPhotos = Math.max(0, pendingPhotos - 1); };
-  var reader = new FileReader();
-  reader.onerror = done;
-  reader.onload = function (ev) {
-    var img = new Image();
-    img.onerror = done;
-    img.onload = function () {
-      if (photos.length >= 6) { done(); return; }
-      var max = 1280, w = img.width, h = img.height;
-      if (w > max || h > max) { var r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
-      var c = document.createElement('canvas'); c.width = w; c.height = h;
-      c.getContext('2d').drawImage(img, 0, 0, w, h);
-      var url = c.toDataURL('image/jpeg', 0.8);
-      var base64 = url.split(',')[1];
-      photos.push({
-        name: file.name,
-        mime: 'image/jpeg',
-        data: base64,
-        preview: url,
-        sizeBefore: file.size,
-        sizeAfter: Math.round(base64.length * 0.75)
-      });
-      renderThumbs();
-      done();
+function compressImage(file) {
+  return new Promise(function (resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var img = new Image();
+      img.onload = function () {
+        var MAX = 1280;
+        var w = img.width, h = img.height;
+        if (w > MAX || h > MAX) {
+          var r = Math.min(MAX / w, MAX / h);
+          w = Math.round(w * r); h = Math.round(h * r);
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = function () { reject(new Error('Gambar tidak valid')); };
+      img.src = ev.target.result;
     };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
+    reader.onerror = function () { reject(new Error('Gagal baca file')); };
+    reader.readAsDataURL(file);
+  });
 }
-function rmPhoto(i) { photos.splice(i, 1); renderThumbs(); }
+
 function renderThumbs() {
-  var box = $('thumbs');
-  box.innerHTML = '';
-  var totalAfter = 0, totalBefore = 0;
-  photos.forEach(function (p, i) {
-    totalAfter += (p.sizeAfter || 0);
-    totalBefore += (p.sizeBefore || 0);
-    var d = document.createElement('div'); d.className = 'thumb';
-    var im = document.createElement('img'); im.src = p.preview;
-    var b = document.createElement('button'); b.type = 'button'; b.textContent = '✕';
-    b.onclick = function () { rmPhoto(i); };
-    d.appendChild(im); d.appendChild(b);
-    if (p.sizeAfter) {
-      var tag = document.createElement('span');
-      tag.textContent = (p.sizeAfter / 1024).toFixed(0) + ' KB';
-      d.appendChild(tag);
-    }
-    box.appendChild(d);
+  var wrap = $('thumbs');
+  wrap.innerHTML = '';
+  photos.forEach(function (ph, i) {
+    var div = document.createElement('div');
+    div.className = 'thumb';
+    div.innerHTML =
+      '<img src="' + ph.dataUrl + '">' +
+      '<span>' + (i + 1) + '</span>' +
+      '<button type="button" onclick="removePhoto(' + i + ')">✕</button>';
+    wrap.appendChild(div);
   });
-  var hint = $('fotoHint');
-  if (hint) {
-    if (photos.length && totalAfter) {
-      var hemat = totalBefore ? Math.round((1 - totalAfter / totalBefore) * 100) : 0;
-      hint.textContent = photos.length + ' foto siap · total ' + (totalAfter / 1024).toFixed(0) + ' KB' +
-        (hemat > 0 ? ' (hemat ' + hemat + '%)' : '') + ' — dikompres 1280px';
-    } else {
-      hint.innerHTML =
-        'Ketuk untuk memilih: <b>Kamera</b> → muncul pilihan aplikasi kamera (termasuk <b>Timestamp Camera</b>), ' +
-        'atau <b>File/Galeri</b> → pilih foto yang sudah ada. ' +
-        'Maks <b>6 foto</b>, dikompres otomatis (1280px).';
-    }
-  }
+}
+function removePhoto(i) {
+  photos.splice(i, 1);
+  renderThumbs();
 }
 
-function showMsg(type, text, noScroll) {
-  var m = $('msg');
-  m.className = type; m.textContent = text;
-  m.style.display = 'block';
-  if (!noScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-function addLink(label, url) {
-  var a = document.createElement('a');
-  a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = label;
-  $('msg').appendChild(a);
-}
-
+// ===========================================================================
+// SAVE
+// ===========================================================================
 function save() {
-  if (saving || ticketClosed) return;
-  if (pendingPhotos > 0) return showMsg('err', 'Foto masih diproses, tunggu sebentar lalu klik Simpan lagi.');
-  if (!v('ttId').trim() || !v('issue').trim() || !v('startTime') || !v('inputBy').trim()) {
-    return showMsg('err', 'Lengkapi field wajib (Ticket No, Subject, Down time, Input By).');
-  }
-  var st = v('startTime'), rt = v('restoredTime');
-  if (rt && new Date(rt) < new Date(st)) return showMsg('err', 'Restored Time tidak boleh lebih awal dari Down time.');
+  if (saving) return;
+  if (ticketClosed) { showMsg('err', 'Tiket sudah CLOSED, tidak bisa menyimpan.'); return; }
+  if (pendingPhotos > 0) { toast('Tunggu foto selesai diproses...'); return; }
 
-  var actions = [], bad = 0, cross = [];
+  var ttId = v('ttId').trim();
+  var issue = v('issue').trim();
+  var startTime = v('startTime');
+  var inputBy = v('inputBy').trim();
+  var region = v('region');
+
+  if (!ttId) { showMsg('err', 'Ticket No wajib diisi.'); $('ttId').focus(); return; }
+  if (!issue) { showMsg('err', 'Subject wajib diisi.'); $('issue').focus(); return; }
+  if (!startTime) { showMsg('err', 'Down time wajib diisi.'); $('startTime').focus(); return; }
+  if (!inputBy) { showMsg('err', 'Input By wajib diisi.'); $('inputBy').focus(); return; }
+
+  var actions = [];
   document.querySelectorAll('#actions .action').forEach(function (a) {
-    var o = {
-      date: a.querySelector('.a-date').value,
-      start: a.querySelector('.a-start').value,
-      end: a.querySelector('.a-end').value,
-      hold: a.querySelector('.a-hold').checked,
-      desc: a.querySelector('.a-desc').value
-    };
-    if (o.date && o.start && o.end) {
-      actions.push(o);
-      if (toMin(o.end) < toMin(o.start)) cross.push(o.start + ' – ' + o.end + ' = ' + rowDur(o.start, o.end) + ' menit');
-    }
-    else if (o.end || o.desc.trim()) bad++;
+    var d = a.querySelector('.a-date').value,
+        s = a.querySelector('.a-start').value,
+        e = a.querySelector('.a-end').value,
+        hold = a.querySelector('.a-hold').checked,
+        desc = a.querySelector('.a-desc').value;
+    if (d && s && e) actions.push({ date: d, start: s, end: e, hold: hold, desc: desc });
   });
-  if (bad) return showMsg('err', 'Ada ' + bad + ' langkah yang belum lengkap (Tanggal/Mulai/Selesai). Lengkapi atau hapus.');
-  if (cross.length && !confirm('Jam selesai lebih awal dari jam mulai, sehingga dihitung melewati tengah malam:\n' + cross.join('\n') + '\n\nApakah jam sudah benar? Klik Batal untuk memperbaiki.')) return;
-
-  if (v('status') === 'Closed') {
-    if (!rt) { autoRestored(); rt = v('restoredTime'); }
-    if (!confirm('Status CLOSED akan mengunci tiket ' + v('ttId') + '. Yakin?')) return;
+  if (!actions.length) {
+    showMsg('err', 'Minimal 1 langkah action (Tanggal, Mulai, Selesai) harus lengkap.');
+    return;
   }
+
+  var photoPayloads = photos.map(function (ph) {
+    var parts = ph.dataUrl.split(',');
+    var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+    return { data: parts[1], mime: mime };
+  });
 
   var payload = {
-    ttId: v('ttId'), issue: v('issue'), region: v('region'),
-    startTime: st, restoredTime: rt, problem: v('problem'),
-    dispatchUrc: v('dispatchUrc'), tikor: v('tikor'), tikor2: v('tikor2'),
-    issueKategori: v('issueKategori'), impact: v('impact'), pic: v('pic'),
+    ttId: ttId,
+    issue: issue,
+    region: region,
+    startTime: startTime,
+    dispatchUrc: v('dispatchUrc'),
+    restoredTime: v('restoredTime'),
+    problem: v('problem').trim(),
+    impact: v('impact').trim(),
+    pic: v('pic').trim(),
+    issueKategori: v('issueKategori').trim(),
+    tikor: v('tikor').trim(),
+    tikor2: v('tikor2').trim(),
+    inputBy: inputBy,
+    status: v('status'),
     actions: actions,
-    photos: photos.map(function (p) { return { name: p.name, mime: p.mime, data: p.data }; }),
-    inputBy: v('inputBy'), status: v('status')
+    photos: photoPayloads,
+    kmlUrl: detectedKmlUrl || ''   // <-- KIRIM LINK KML HASIL PREVIEW
   };
 
-  var btn = $('btnSave');
-  saving = true; updateSaveBtn();
-  btn.textContent = (v('status') === 'Closed') ? 'Menyimpan & membuat laporan...' : 'Menyimpan...';
+  saving = true;
+  updateSaveBtn();
+  showMsg('info', 'Menyimpan... Mohon tunggu, laporan sedang dibuat.', true);
 
   api('submitForm', payload).then(function (res) {
-    saving = false; btn.textContent = 'Simpan Laporan'; updateSaveBtn();
-    if (res && res.ok) {
-      var tag = res.isUpdate ? ('diperbarui (submit #' + res.seq + ')') : 'tersimpan';
-      var closed = res.status === 'Closed';
-      showMsg('ok', 'Tiket ' + res.ttId + ' ' + tag + ' — baris ' + res.row +
-        (res.photos ? ', ' + res.photos + ' foto diunggah.' : '.') +
-        (closed ? ' Status: CLOSED ✔' : '') +
-        (res.tgStatus ? ' Telegram: ' + res.tgStatus : ''));
-      if (res.docUrl) addLink('Buka Laporan (Doc)', res.docUrl);
-      if (res.slideUrl) addLink('Buka Slides', res.slideUrl);
-      if (!res.reportCreated) $('msg').appendChild(document.createTextNode('  Laporan Doc/Slides dibuat saat status Closed.'));
-      var warn = [];
-      if (res.docError) warn.push('Doc gagal: ' + res.docError);
-      if (res.slideError) warn.push('Slides gagal: ' + res.slideError);
-      if (res.slideWarn) warn.push('Slides: ' + res.slideWarn);
-      if (warn.length) { $('msg').className = 'err'; $('msg').appendChild(document.createTextNode('  ' + warn.join(' | '))); }
-      resetForm(closed, res.nextStart);
-    } else {
-      showMsg('err', (res && res.message) || 'Gagal menyimpan.');
-    }
-  }).catch(function (err) {
-    saving = false; btn.textContent = 'Simpan Laporan'; updateSaveBtn();
-    showMsg('err', 'Error: ' + err.message);
-  });
-}
-
-function resetForm(wasClosed, ns) {
-  var keepUser = v('inputBy');
-  $('actions').innerHTML = '';
-  photos = []; renderThumbs();
-  nextStart = wasClosed ? null : (ns || null);
-  addRow();
-
-  if (wasClosed) {
-    $('f').reset();
-    $('inputBy').value = keepUser;
-    $('region').value = 'FOP North Sumatera';
-    ['pic', 'issueKategori', 'restoredTime', 'tikor2'].forEach(function (id) { $(id).value = ''; });
-    hideTikor2();
-    loadedTT = '';
-    ticketClosed = false;
-    unlockAll(false);
+    saving = false;
     updateSaveBtn();
-  } else {
-    loadedTT = v('ttId').trim();
-    LOCK_IDS.forEach(function (id) { lockEl($(id), true); });
-    if (v('tikor')) lockEl($('tikor'), true);
-    if (v('tikor2')) lockEl($('tikor2'), true);
-    setTimeout(function () {
-      var f = document.querySelector('#actions .action .a-date');
-      if (f) f.focus();
-    }, 100);
-  }
+
+    if (!res || !res.ok) {
+      showMsg('err', 'Gagal simpan: ' + (res && res.message || 'tidak diketahui'));
+      return;
+    }
+
+    // Bersihkan state lokal setelah sukses
+    clearState();
+    photos = [];
+    renderThumbs();
+
+    var extra = '';
+    if (res.docUrl) extra += '<br>📄 <a href="' + res.docUrl + '" target="_blank">Buka Laporan Doc</a>';
+    if (res.slideUrl) extra += '<br>📊 <a href="' + res.slideUrl + '" target="_blank">Buka Laporan Slides</a>';
+    if (res.tgStatus) extra += '<br>📨 Telegram: ' + escapeHtml(res.tgStatus);
+    if (res.slideWarn) extra += '<br>⚠️ ' + escapeHtml(res.slideWarn);
+
+    showMsg('ok', '✅ Laporan tiket <b>' + escapeHtml(res.ttId) + '</b> berhasil disimpan!' + extra, true);
+    toast('✅ Tersimpan!');
+
+    // Sinkronkan state KML di UI
+    if (res.kmlUrl && !detectedKmlUrl) {
+      detectedKmlUrl = res.kmlUrl;
+      renderKmlPreview('found', 'KML tersimpan', res.kmlUrl);
+    }
+
+    // Jika Closed, kunci form
+    if (res.status === 'Closed') {
+      ticketClosed = true;
+      $('status').value = 'Closed';
+      updateSaveBtn();
+    } else {
+      // Reset action supaya siap input berikutnya
+      $('actions').innerHTML = '';
+      nextStart = res.nextStart || null;
+      addRow();
+      applyNextStart(nextStart);
+    }
+    saveStateDebounced();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }).catch(function (err) {
+    saving = false;
+    updateSaveBtn();
+    showMsg('err', 'Gagal simpan: ' + err.message);
+  });
 }
-
-(function () {
-  var pr = document.getElementById('problem');
-  if (!pr) return;
-
-  pr.addEventListener('touchstart', function () {
-    pr.readOnly = false;
-    pr.style.backgroundColor = '#fff';
-    pr.style.color = '';
-  }, { passive: true });
-
-  pr.addEventListener('focus', function () {
-    pr.readOnly = false;
-    pr.style.backgroundColor = '#fff';
-    pr.style.color = '';
-    setTimeout(function () {
-      try { pr.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-      catch (e) { pr.scrollIntoView(); }
-    }, 300);
-  });
-
-  pr.addEventListener('click', function () {
-    pr.readOnly = false;
-    pr.focus();
-  });
-})();
 </script>
 </body>
 </html>
