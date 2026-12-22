@@ -268,10 +268,35 @@
       '<span style="color:#2980b9;font-weight:bold;">━━</span> Jalur Master KML/KMZ';
     return div;
   };
-    legend.addTo(map);
-</script>
+    <script>
+var saya, lingkar, geser = false;
+var tombol = L.control({ position: 'topright' });
+tombol.onAdd = function () {
+  var b = L.DomUtil.create('button');
+  b.textContent = '📍 Posisi Saya';
+  b.style.cssText = 'background:#fff;border:2px solid #1a73e8;color:#1a73e8;border-radius:20px;padding:8px 12px;font-weight:bold';
+  L.DomEvent.disableClickPropagation(b);
+  b.onclick = function () {
+    geser = true;
+    map.locate({ enableHighAccuracy: true });
+  };
+  return b;
+};
+tombol.addTo(map);
 
-<script src="posisi.js"></script>   <!-- tempel di sini -->
+map.on('locationfound', function (e) {
+  if (!saya) {
+    lingkar = L.circle(e.latlng, { radius: e.accuracy, weight: 1, interactive: false }).addTo(map);
+    saya = L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map);
+  }
+  saya.setLatLng(e.latlng);
+  lingkar.setLatLng(e.latlng).setRadius(e.accuracy);
+  if (geser) { map.setView(e.latlng, 16); geser = false; }
+});
+map.on('locationerror', function (e) { alert('Lokasi gagal: ' + e.message); });
+
+map.locate({ watch: true, enableHighAccuracy: true });
+</script>
 </body>
 </html>
 </script>
