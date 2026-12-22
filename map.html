@@ -51,16 +51,14 @@
     document.getElementById('statusBanner').textContent = '✅ Jalur KMZ tampil: ' + label;
   }
 
-  // LOGIKA OTOMATIS SAAT PETA DIBUKA
   (function autoLoadOnOpen() {
     var params = new URLSearchParams(window.location.search);
     var tt = params.get('tt') || '';
     var subj = params.get('subject') || '';
 
-    // Jika tidak ada di URL, cek localStorage dari form
     if (!tt && !subj) {
       try {
-        var st = JSON.parse(localStorage.getItem('planprogres_form_state_v7') || '{}');
+        var st = JSON.parse(localStorage.getItem('planprogres_form_state_v8') || '{}');
         tt = st.ttId || '';
         subj = st.issue || '';
       } catch(e){}
@@ -73,7 +71,6 @@
 
     document.getElementById('statusBanner').textContent = '⏳ Mencari & memuat KMZ otomatis...';
 
-    // Panggil server: getTicketKml (cek sheet dulu, kalau kosong auto-match dari subject)
     fetch(GAS_URL + '?action=getTicketKml&ttId=' + encodeURIComponent(tt) + '&subject=' + encodeURIComponent(subj))
       .then(r => r.json())
       .then(res => {
