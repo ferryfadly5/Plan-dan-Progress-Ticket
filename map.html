@@ -165,6 +165,29 @@
       });
   }
 
+  // Muat KML berdasarkan TT ID (dari query param)
+  function loadTicketKml(ttId) {
+    var info = document.getElementById('countInfo');
+    info.textContent = 'Mencari KML untuk tiket ' + ttId + '...';
+    fetch(GAS_URL + '?action=getTicketKml&ttId=' + encodeURIComponent(ttId))
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.error || 'Gagal membaca KML tiket');
+        if (!res.data || !res.data.found) {
+          info.textContent = 'Tiket ' + ttId + ' tidak memiliki KML.';
+          return;
+        }
+        clearRoute();
+        var lyr = appendKmlString(res.data.kml, ttId + ' - ' + res.data.name, '#c0392b');
+        if (lyr.getBounds().isValid()) map.fitBounds(lyr.getBounds(), { padding: [30, 30] });
+        info.textContent = 'Jalur KML tiket ' + ttId + ' tampil';
+      })
+      .catch(function (err) {
+        console.error('loadTicketKml gagal:', err);
+        info.textContent = 'Tidak bisa memuat KML tiket ' + ttId;
+      });
+  }
+
   // Buka file KML/KMZ lokal dari HP/Laptop
   document.getElementById('kmlInput').addEventListener('change', function (e) {
     var file = e.target.files[0];
@@ -249,8 +272,18 @@
       console.error(err);
     });
 
-  // Otomatis muat seluruh file KML/KMZ di dalam folder saat halaman dibuka
-  loadMasterFolder();
+  // ===== CEK QUERY PARAM: ?tt=TT_ID&preview=1 =====
+  (function handleQueryParams() {
+    var params = new URLSearchParams(window.location.search);
+    var tt = params.get('tt');
+    if (tt) {
+      // Setelah master folder dimuat, langsung tampilkan KML tiket
+      setTimeout(function () { loadTicketKml(tt); }, 1200);
+    } else {
+      // Otomatis muat seluruh file KML/KMZ di dalam folder saat halaman dibuka
+      loadMasterFolder();
+    }
+  })();
 
   var legend = L.control({ position: 'bottomright' });
   legend.onAdd = function () {
