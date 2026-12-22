@@ -72,10 +72,7 @@
 <script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
 
 <script>
-  // URL Web App Google Apps Script Anda
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
-
-  // Link Folder Google Drive berisi file Master KML/KMZ Anda
   var MASTER_FOLDER_URL = 'https://drive.google.com/drive/folders/1YccK6ti_6fgJsC4bxIc_1-NfCPmdzYRF?usp=sharing';
 
   var map = L.map('map').setView([3.65, 98.67], 11);
@@ -93,23 +90,18 @@
     return '#1e8e4e';
   }
 
-  // Tambah satu lapisan KML ke peta tanpa menghapus jalur lain yang sudah tampil
   function appendKmlString(kmlText, labelName, color) {
     var parser = new DOMParser();
     var kmlDoc = parser.parseFromString(kmlText, 'text/xml');
     var geojson = toGeoJSON.kml(kmlDoc);
-
     var layer = L.geoJSON(geojson, {
-      style: function () {
-        return { color: color || '#2980b9', weight: 4, opacity: 0.9 };
-      },
+      style: function () { return { color: color || '#2980b9', weight: 4, opacity: 0.9 }; },
       onEachFeature: function (feature, lyr) {
         var name = (feature.properties && feature.properties.name) || labelName || 'Jalur Kabel';
         var desc = (feature.properties && feature.properties.description) || '';
         lyr.bindPopup('<b>' + name + '</b>' + (desc ? '<br>' + desc : ''));
       }
     }).addTo(routeGroup);
-
     document.getElementById('btnClearRoute').style.display = 'inline-block';
     return layer;
   }
@@ -119,7 +111,6 @@
     document.getElementById('btnClearRoute').style.display = 'none';
   }
 
-  // Muat seluruh file KML/KMZ dari folder MASTER_FOLDER_URL
   function loadMasterFolder() {
     var info = document.getElementById('countInfo');
     info.textContent = 'Memuat jalur master...';
@@ -131,12 +122,10 @@
         var list = res.data || [];
         var allBounds = L.latLngBounds();
         var colors = ['#2980b9', '#8e44ad', '#16a085', '#d35400', '#2c3e50'];
-
         list.forEach(function (item, idx) {
           var lyr = appendKmlString(item.kml, item.name, colors[idx % colors.length]);
           if (lyr.getBounds().isValid()) allBounds.extend(lyr.getBounds());
         });
-
         if (allBounds.isValid()) map.fitBounds(allBounds, { padding: [30, 30] });
         info.textContent = list.length + ' file jalur dimuat';
       })
@@ -146,7 +135,6 @@
       });
   }
 
-  // Muat 1 file KML/KMZ khusus per-TT dari tombol popup
   function loadTicketRoute(url, ttLabel) {
     var info = document.getElementById('countInfo');
     info.textContent = 'Memuat jalur ' + ttLabel + '...';
@@ -165,7 +153,6 @@
       });
   }
 
-  // Muat KML berdasarkan TT ID (dari query param)
   function loadTicketKml(ttId) {
     var info = document.getElementById('countInfo');
     info.textContent = 'Mencari KML untuk tiket ' + ttId + '...';
@@ -188,18 +175,15 @@
       });
   }
 
-  // Buka file KML/KMZ lokal dari HP/Laptop
   document.getElementById('kmlInput').addEventListener('change', function (e) {
     var file = e.target.files[0];
     if (!file) return;
     var name = file.name.toLowerCase();
-
     var renderLocal = function (kmlText) {
       clearRoute();
       var lyr = appendKmlString(kmlText, file.name, '#2980b9');
       if (lyr.getBounds().isValid()) map.fitBounds(lyr.getBounds(), { padding: [30, 30] });
     };
-
     if (name.endsWith('.kmz')) {
       JSZip.loadAsync(file).then(function (zip) {
         var kmlFile = Object.keys(zip.files).find(function (f) { return f.toLowerCase().endsWith('.kml'); });
@@ -221,7 +205,6 @@
     var filtered = allPoints.filter(function (p) {
       return filterStatus === 'ALL' || p.status === filterStatus;
     });
-
     filtered.forEach(function (p) {
       var color = statusColor(p.status);
       var m = L.circleMarker([p.lat, p.lng], {
@@ -231,7 +214,6 @@
       var slideHtml = p.slideUrl
         ? '<br><a href="' + p.slideUrl + '" target="_blank" style="color:#1F4E78;font-weight:bold;">📊 Buka Laporan Slides</a>'
         : '';
-
       var routeBtnHtml = p.kmlUrl
         ? '<br><button class="btn-route" onclick="loadTicketRoute(\'' + p.kmlUrl.replace(/'/g, "\\'") + '\', \'' + p.ttId.replace(/'/g, "\\'") + '\')">🛣️ Tampilkan Jalur TT Ini</button>'
         : '';
@@ -245,12 +227,10 @@
           '<b>PIC:</b> ' + (p.pic || '-') + '<br>' +
           '<b>Tikor:</b> ' + p.lat + ', ' + p.lng + '<br>' +
           '<a href="https://www.google.com/maps?q=' + p.lat + ',' + p.lng + '" target="_blank" style="display:inline-block;margin-top:6px;color:#c0392b;font-weight:bold;">🧭 Navigasi Google Maps</a>' +
-          slideHtml +
-          routeBtnHtml +
+          slideHtml + routeBtnHtml +
         '</div>';
       m.bindPopup(html);
     });
-
     document.getElementById('countInfo').textContent = filtered.length + ' titik';
   }
 
@@ -272,15 +252,12 @@
       console.error(err);
     });
 
-  // ===== CEK QUERY PARAM: ?tt=TT_ID&preview=1 =====
   (function handleQueryParams() {
     var params = new URLSearchParams(window.location.search);
     var tt = params.get('tt');
     if (tt) {
-      // Setelah master folder dimuat, langsung tampilkan KML tiket
       setTimeout(function () { loadTicketKml(tt); }, 1200);
     } else {
-      // Otomatis muat seluruh file KML/KMZ di dalam folder saat halaman dibuka
       loadMasterFolder();
     }
   })();
