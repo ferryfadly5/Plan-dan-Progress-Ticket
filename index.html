@@ -6,1089 +6,231 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
 <title>Form Input Plan dan Progres</title>
 <style>
-  :root{
-    --bg:#ffffff; --text:#1c2430; --muted:#6b7686; --line:#dde2ea;
-    --primary:#1F4E78; --primary-d:#173b5a; --accent:#2e75b6; --danger:#c0392b; --ok:#1e8e4e;
-  }
+  :root{ --bg:#fff; --text:#1c2430; --muted:#6b7686; --line:#dde2ea; --primary:#1F4E78; --accent:#2e75b6; --danger:#c0392b; --ok:#1e8e4e; }
   *{box-sizing:border-box}
-  body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--text);background:var(--bg)}
-  header{
-    background:var(--primary);color:#fff;padding:16px;
-    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
-  }
+  body{margin:0;font-family:Arial,sans-serif;font-size:14px;color:var(--text);background:var(--bg)}
+  header{background:var(--primary);color:#fff;padding:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
   header h1{margin:0;font-size:18px}
-  header p{margin:4px 0 0;font-size:12px;opacity:.85}
-  .btn-map{
-    background:#fff;color:var(--primary);text-decoration:none;
-    padding:8px 12px;border-radius:6px;font-weight:bold;font-size:13px;white-space:nowrap;
-  }
+  .btn-map{background:#fff;color:var(--primary);text-decoration:none;padding:10px 14px;border-radius:6px;font-weight:bold;font-size:13px;cursor:pointer;border:0}
   main{max-width:860px;margin:0 auto;padding:14px}
   .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
   .card h2{margin:0 0 12px;font-size:15px;color:var(--primary)}
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .full{grid-column:1/-1}
   label{display:block;font-weight:bold;font-size:12px;margin-bottom:4px}
-  label .req{color:var(--danger)}
-
-  input,select,textarea{
-    width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;
-    font-family:inherit;font-size:16px;background:#fff;color:var(--text);
-    -webkit-user-select:text;user-select:text;-webkit-tap-highlight-color:transparent;
-  }
-  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
-  input[readonly],textarea[readonly]{background:#fff!important;color:#666!important;cursor:not-allowed}
-  textarea{resize:vertical;min-height:70px}
-
-  #problem{min-height:120px;pointer-events:auto;touch-action:manipulation}
-
-  .hint{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5}
-  .pill{display:inline-block;background:#e8f0f8;color:var(--primary);border-radius:20px;padding:4px 10px;font-size:12px;font-weight:bold}
-  .calc{background:#f7f9fc;border:1px dashed var(--line);border-radius:8px;padding:10px;font-size:13px}
-  .calc b{color:var(--primary)}
-  .action{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fff}
-  .action .row{display:grid;grid-template-columns:1.3fr 1fr 1fr auto auto;gap:8px;align-items:end;margin-bottom:8px}
-  .chk{display:flex;align-items:center;gap:5px;font-weight:normal;font-size:12px;padding-bottom:9px;white-space:nowrap}
-  .chk input{width:auto}
+  input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font-size:16px;background:#fff}
+  .hint{font-size:11px;color:var(--muted);margin-top:3px}
+  .kml-box{margin-top:10px;padding:10px 12px;border-radius:8px;font-size:12px;border:1px dashed var(--line);background:#f7f9fc;display:none}
+  .kml-box.found{display:block;background:#e6f5ec;border-color:#b9e2c9;color:var(--ok)}
+  .kml-box.searching{display:block;background:#fff8e1;border-color:#ffe082;color:#b26a00}
+  .kml-box.notfound{display:block;background:#fff3f3;border-color:#f3c1bb;color:var(--danger)}
+  .kml-box a{margin-left:8px;color:var(--primary);font-weight:bold;text-decoration:underline}
   button{font-family:inherit;font-size:14px;cursor:pointer;border:0;border-radius:6px;padding:9px 14px}
   .btn-primary{background:var(--primary);color:#fff;font-weight:bold}
-  .btn-primary:hover{background:var(--primary-d)}
-  .btn-primary:disabled{opacity:.6;cursor:not-allowed}
-  .btn-light{background:#e8f0f8;color:var(--primary);font-weight:bold}
-  .btn-del{background:#fdecea;color:var(--danger);padding:9px 11px}
-  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-  .thumb{position:relative;width:84px;height:84px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
-  .thumb img{width:100%;height:100%;object-fit:cover}
-  .thumb button{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.65);color:#fff;border-radius:50%;
-    width:20px;height:20px;padding:0;line-height:20px;font-size:12px}
-  .thumb span{position:absolute;bottom:2px;left:2px;background:rgba(0,0,0,.65);color:#fff;font-size:9px;padding:1px 4px;border-radius:3px}
-  .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-  #msg{padding:12px;border-radius:8px;margin-bottom:14px;display:none;font-size:13px}
-  #msg.ok{display:block;background:#e6f5ec;color:var(--ok);border:1px solid #b9e2c9}
-  #msg.err{display:block;background:#fdecea;color:var(--danger);border:1px solid #f3c1bb}
-  #msg.info{display:block;background:#e8f0f8;color:var(--primary);border:1px solid #b9cde2}
-  #msg a{margin-left:10px;font-weight:bold;color:var(--primary)}
-
-  .custom-dropdown{position:relative;width:100%}
-  .custom-options{display:none;position:absolute;top:100%;left:0;right:0;z-index:100;background:#fff;
-    border:1px solid var(--line);border-radius:6px;max-height:200px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,.15)}
-  .custom-options.show{display:block}
-  .custom-options div{padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px}
-  .custom-options div:hover,.custom-options div:active,.custom-options div:focus{background:#e8f0f8;color:var(--primary);font-weight:bold;outline:none}
-  .custom-dropdown input{cursor:text}
-
-  .kml-box{
-    margin-top:10px;padding:10px 12px;border-radius:8px;font-size:12px;
-    border:1px dashed var(--line);background:#f7f9fc;transition:all .2s;
-  }
-  .kml-box.found{background:#e6f5ec;border-color:#b9e2c9;color:var(--ok)}
-  .kml-box.searching{background:#fff8e1;border-color:#ffe082;color:#b26a00}
-  .kml-box.notfound{background:#fff3f3;border-color:#f3c1bb;color:var(--danger)}
-  .kml-box .kml-name{font-weight:bold;word-break:break-all}
-  .kml-box a{margin-left:6px;color:var(--primary);font-weight:bold;text-decoration:underline}
-
-  #toast{
-    position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);
-    background:#1c2430;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;
-    box-shadow:0 4px 16px rgba(0,0,0,.25);opacity:0;transition:all .3s;z-index:9999;pointer-events:none;
-    max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  }
-  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-  @media(max-width:620px){
-    .grid{grid-template-columns:1fr}
-    .action .row{grid-template-columns:1fr 1fr}
-    .action .row .dcell{grid-column:1/-1}
-    #problem{min-height:140px}
-  }
 </style>
 </head>
 <body>
 <header>
   <div>
     <h1>Berikut Plan dan Progres Ticket</h1>
-    <p>Form input data gangguan &amp; tindakan perbaikan</p>
+    <p style="margin:4px 0 0;font-size:12px;opacity:.85">Form input gangguan &amp; tindakan perbaikan</p>
   </div>
-  <a href="map.html" class="btn-map">🗺️ Buka Peta Trace</a>
+  <!-- Tombol langsung buka peta otomatis dengan TT & Subject saat ini -->
+  <button onclick="bukaPetaOtomatis()" class="btn-map">🗺️ Buka Peta Trace</button>
 </header>
 
 <main>
   <div id="msg"></div>
-
-  <form id="f" onsubmit="return false">
-
-    <section class="card">
-      <h2>1. Informasi Tiket</h2>
-      <div class="grid">
-        <div>
-          <label>Ticket No <span class="req">*</span></label>
-          <input id="ttId" placeholder="Ketik TT ID lalu tekan Tab/klik luar" autocomplete="off">
-        </div>
-        <div>
-          <label>Region <span class="req">*</span></label>
-          <input id="region" value="FOP North Sumatera" readonly>
-        </div>
-        <div class="full">
-          <label>Subject <span class="req">*</span></label>
-          <input id="issue" placeholder="contoh: Fiberisation XL Leased Core PULO BRAYAN KOTA <> TJ. MULIA HILIR MEDAN - S000001975 2 CORE DOWN" autocomplete="off">
-          <div class="hint">KML/KMZ di folder master akan dicocokkan otomatis berdasarkan Subject.</div>
-          <div id="kmlPreview" class="kml-box" style="display:none"></div>
-          <div id="kmlManualWrap" style="margin-top:8px;display:none">
-            <label style="font-size:12px;color:var(--muted)">Atau pilih KML/KMZ manual dari folder master:</label>
-            <select id="kmlManual" onchange="pilihKmlManual(this.value)" style="font-size:14px">
-              <option value="">-- Pilih file KML/KMZ --</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label>Down time (Start) <span class="req">*</span></label>
-          <input type="datetime-local" id="startTime">
-        </div>
-        <div>
-          <label>Dispatch URC</label>
-          <input type="datetime-local" id="dispatchUrc">
-        </div>
-        <div>
-          <label>Restored Time</label>
-          <input type="datetime-local" id="restoredTime">
-          <div class="hint">Kosongkan jika belum pulih. Terisi otomatis saat status Closed.</div>
-        </div>
-
-        <div>
-          <label>PIC</label>
-          <div class="custom-dropdown">
-            <input id="pic" placeholder="Ketik atau klik untuk pilih PIC..." autocomplete="off"
-                   role="combobox" aria-haspopup="listbox" onclick="openDropdown('pic')"
-                   oninput="openDropdown('pic')" onkeydown="ddKey(event,'pic')" onblur="ddBlur('pic')">
-            <div id="picDropdown" class="custom-options" role="listbox"></div>
-          </div>
-        </div>
-
-        <div>
-          <label>Issue (Kategori)</label>
-          <div class="custom-dropdown">
-            <input id="issueKategori" placeholder="Ketik atau klik untuk pilih Issue..." autocomplete="off"
-                   role="combobox" aria-haspopup="listbox" onclick="openDropdown('issueKategori')"
-                   oninput="openDropdown('issueKategori')" onkeydown="ddKey(event,'issueKategori')" onblur="ddBlur('issueKategori')">
-            <div id="issueKategoriDropdown" class="custom-options" role="listbox"></div>
-          </div>
-        </div>
-
-        <div class="full" style="background:#f0f8ff;padding:12px;border-radius:8px;border:1px solid #bce;margin-top:8px">
-          <label>Tikor (Koordinat)</label>
-          <div style="display:flex;gap:10px;align-items:center">
-            <input id="tikor" placeholder="Klik Ambil Tikor atau ketik manual (Lat, Long)">
-            <button type="button" id="btnTikor" class="btn-light" onclick="ambilTikor()" style="white-space:nowrap">📍 Ambil Tikor</button>
-          </div>
-          <div class="hint">Diambil otomatis via GPS HP Anda saat suspect sudah ditemukan.</div>
-          <div id="tikor2Wrap" style="display:none;margin-top:12px">
-            <label>Tikor ke-2 (Titik Putus ke-2)</label>
-            <div style="display:flex;gap:10px;align-items:center">
-              <input id="tikor2" placeholder="Klik Ambil Tikor 2 atau ketik manual (Lat, Long)">
-              <button type="button" id="btnTikor2" class="btn-light" onclick="ambilTikor(2)" style="white-space:nowrap">📍 Ambil Tikor 2</button>
-            </div>
-          </div>
-          <button type="button" id="btnAddTikor2" class="btn-light" onclick="showTikor2()" style="margin-top:10px">+ Tambah Titik Putus ke-2</button>
-        </div>
-
-        <div class="full">
-          <label>Impact</label>
-          <textarea id="impact" placeholder="contoh: Layanan terganggu di area ..."></textarea>
-        </div>
-        <div class="full calc">
-          Duration: <b id="durOut">-</b><br>
-          MTTR Without Hold: <b id="mttrOut">-</b>
-          <div class="hint">MTTR = Duration dikurangi waktu langkah yang dicentang "Hold".</div>
-        </div>
+  <section class="card">
+    <h2>1. Informasi Tiket</h2>
+    <div class="grid">
+      <div>
+        <label>Ticket No *</label>
+        <input id="ttId" placeholder="Ketik TT ID..." autocomplete="off">
       </div>
-    </section>
-
-    <section class="card">
-      <h2>2. Problem Details</h2>
-      <textarea id="problem" placeholder="contoh: Pada tanggal 11 Desember 2026, link jaringan terganggu akibat vandalisme..."></textarea>
-    </section>
-
-    <section class="card">
-      <h2>3. Action Taken</h2>
-      <div id="actions"></div>
-      <div class="bar">
-        <button type="button" class="btn-light" onclick="addRow()">+ Tambah Langkah</button>
-        <div class="calc" style="padding:6px 12px">Total Waktu: <b id="totalOut">0 jam 00 menit</b></div>
+      <div>
+        <label>Region *</label>
+        <input id="region" value="FOP North Sumatera" readonly>
       </div>
-      <div class="hint" id="diffHint"></div>
-    </section>
-
-    <section class="card">
-      <h2>4. Foto</h2>
-      <input type="file" id="fotos" accept="image/*" multiple>
-      <div class="hint" id="fotoHint">
-        Ketuk untuk memilih: <b>Kamera</b> → muncul pilihan aplikasi kamera (termasuk <b>Timestamp Camera</b>),
-        atau <b>File/Galeri</b> → pilih foto yang sudah ada.
-        Maks <b>6 foto</b>, dikompres otomatis (1280px).
+      <div class="full">
+        <label>Subject *</label>
+        <input id="issue" placeholder="Ketik Subject (cth: Indo Citra - Pasar Sambu)..." autocomplete="off">
+        <div class="hint">KMZ akan otomatis muncul dan langsung tampil di Peta saat Anda klik "Buka Peta Trace".</div>
+        <!-- TIDAK ADA DROPDOWN MANUAL LAGI -->
+        <div id="kmlPreview" class="kml-box"></div>
       </div>
-      <div class="thumbs" id="thumbs"></div>
-    </section>
-
-    <section class="card">
-      <h2>5. Input</h2>
-      <div class="grid">
-        <div>
-          <label>Input By <span class="req">*</span></label>
-          <input id="inputBy" placeholder="Nama / email">
-        </div>
-        <div>
-          <label>Status</label>
-          <select id="status"></select>
-          <div class="hint">Pilih <b>Closed</b> untuk mengunci tiket dan membuat laporan Doc &amp; Slides.</div>
-        </div>
+      <div>
+        <label>Down time (Start) *</label>
+        <input type="datetime-local" id="startTime">
       </div>
-    </section>
-
-    <div class="bar">
-      <span class="pill">Timestamp diisi otomatis</span>
-      <button type="button" class="btn-primary" id="btnSave" onclick="save()">Simpan Laporan</button>
+      <div>
+        <label>Dispatch URC</label>
+        <input type="datetime-local" id="dispatchUrc">
+      </div>
+      <div>
+        <label>Restored Time</label>
+        <input type="datetime-local" id="restoredTime">
+      </div>
+      <div>
+        <label>PIC</label>
+        <input id="pic" placeholder="Nama PIC">
+      </div>
+      <div>
+        <label>Issue (Kategori)</label>
+        <input id="issueKategori" placeholder="Kategori">
+      </div>
+      <div class="full">
+        <label>Tikor (Koordinat)</label>
+        <input id="tikor" placeholder="Lat, Long">
+      </div>
+      <div class="full">
+        <label>Impact</label>
+        <textarea id="impact"></textarea>
+      </div>
     </div>
-  </form>
-</main>
+  </section>
 
-<div id="toast"></div>
+  <section class="card">
+    <h2>2. Problem Details</h2>
+    <textarea id="problem"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>3. Action Taken</h2>
+    <div id="actions"></div>
+    <button type="button" onclick="addRow()">+ Tambah Langkah</button>
+  </section>
+
+  <section class="card">
+    <h2>4. Input</h2>
+    <div class="grid">
+      <div><label>Input By *</label><input id="inputBy"></div>
+      <div><label>Status</label><select id="status"><option>Open</option><option>On Progress</option><option>Closed</option></select></div>
+    </div>
+  </section>
+
+  <button type="button" class="btn-primary" id="btnSave" onclick="save()">Simpan Laporan</button>
+</main>
 
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
-var LS_KEY = 'planprogres_form_state_v1';
+var LS_KEY = 'planprogres_form_state_v7';
 
+function $(id){ return document.getElementById(id); }
 function api(action, payload) {
   return new Promise(function (resolve, reject) {
     var url = GAS_URL + '?action=' + encodeURIComponent(action);
-    var opts = { method: 'POST', redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' } };
+    var opts = { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' } };
     if (payload) opts.body = JSON.stringify(payload);
-    fetch(url, opts)
-      .then(function (r) { return r.text(); })
-      .then(function (t) {
-        var j;
-        try { j = JSON.parse(t); } catch (e) { return reject(new Error('Respons tidak valid: ' + t.slice(0, 200))); }
-        if (!j.ok) return reject(new Error(j.error || 'Terjadi kesalahan di server.'));
-        resolve(j.data);
-      })
-      .catch(function (e) { reject(new Error('Gagal menghubungi server: ' + e.message)); });
+    fetch(url, opts).then(r => r.text()).then(t => {
+      var j = JSON.parse(t);
+      if (!j.ok) return reject(new Error(j.error || 'Error server'));
+      resolve(j.data);
+    }).catch(e => reject(e));
   });
 }
 
-function $(id) { return document.getElementById(id); }
-function v(id) { return $(id).value; }
-function pad(n){ return (n<10?'0':'')+n; }
-
-var toastTimer = null;
-function toast(msg) {
-  var el = $('toast');
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 3000);
-}
-
-var photos = [];
-var picData = [];
-var actionData = [];
-var issueData = [];
-var loadedTT = '';
-var ticketClosed = false;
-var lookupSeq = 0;
-var saving = false;
-var pendingPhotos = 0;
-var restoredAuto = false;
-var nextStart = null;
-var LOCK_IDS = ['issue', 'startTime', 'dispatchUrc', 'problem'];
-
-var kmlPreviewTimer = null;
 var detectedKmlUrl = '';
 var detectedKmlName = '';
+var kmlTimer = null;
 
-function collectState() {
-  var actions = [];
-  document.querySelectorAll('#actions .action').forEach(function (a) {
-    actions.push({
-      date: a.querySelector('.a-date').value,
-      start: a.querySelector('.a-start').value,
-      end: a.querySelector('.a-end').value,
-      hold: a.querySelector('.a-hold').checked,
-      desc: a.querySelector('.a-desc').value
-    });
-  });
-  return {
-    ttId: $('ttId').value,
-    region: $('region').value,
-    issue: $('issue').value,
-    startTime: $('startTime').value,
-    dispatchUrc: $('dispatchUrc').value,
-    restoredTime: $('restoredTime').value,
-    impact: $('impact').value,
-    problem: $('problem').value,
-    pic: $('pic').value,
-    issueKategori: $('issueKategori').value,
-    tikor: $('tikor').value,
-    tikor2: $('tikor2').value,
-    inputBy: $('inputBy').value,
-    status: $('status').value,
-    actions: actions,
-    detectedKmlUrl: detectedKmlUrl,
-    detectedKmlName: detectedKmlName,
-    savedAt: Date.now()
+// 1. AUTO-SAVE STATE AGAR TIDAK HILANG SAAT BALIK DARI PETA
+function saveState() {
+  var st = {
+    ttId: $('ttId').value, issue: $('issue').value,
+    detectedKmlUrl: detectedKmlUrl, detectedKmlName: detectedKmlName
   };
+  try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch(e){}
 }
-
-function saveStateDebounced() {
-  clearTimeout(saveStateDebounced._t);
-  saveStateDebounced._t = setTimeout(function () {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(collectState())); } catch (e) {}
-  }, 400);
-}
-
 function restoreState() {
-  var raw;
-  try { raw = localStorage.getItem(LS_KEY); } catch (e) { return false; }
-  if (!raw) return false;
-  var st;
-  try { st = JSON.parse(raw); } catch (e) { return false; }
-  if (!st) return false;
-
-  $('ttId').value = st.ttId || '';
-  $('region').value = st.region || 'FOP North Sumatera';
-  $('issue').value = st.issue || '';
-  $('startTime').value = st.startTime || '';
-  $('dispatchUrc').value = st.dispatchUrc || '';
-  $('restoredTime').value = st.restoredTime || '';
-  $('impact').value = st.impact || '';
-  $('problem').value = st.problem || '';
-  $('pic').value = st.pic || '';
-  $('issueKategori').value = st.issueKategori || '';
-  $('tikor').value = st.tikor || '';
-  $('tikor2').value = st.tikor2 || '';
-  $('inputBy').value = st.inputBy || '';
-  if (st.status) $('status').value = st.status;
-  if (st.tikor2) showTikor2();
-
-  detectedKmlUrl = st.detectedKmlUrl || '';
-  detectedKmlName = st.detectedKmlName || '';
-
-  if (st.actions && st.actions.length) {
-    $('actions').innerHTML = '';
-    st.actions.forEach(function (a) {
-      addRow();
-      var rows = document.querySelectorAll('#actions .action');
-      var row = rows[rows.length - 1];
-      row.querySelector('.a-date').value = a.date || '';
-      row.querySelector('.a-start').value = a.start || '';
-      row.querySelector('.a-end').value = a.end || '';
-      row.querySelector('.a-hold').checked = !!a.hold;
-      row.querySelector('.a-desc').value = a.desc || '';
-    });
-  }
-  recalc();
-
-  if (st.savedAt) {
-    var age = Math.round((Date.now() - st.savedAt) / 60000);
-    if (age < 60 * 24) {
-      showMsg('info', '📌 Draft otomatis dipulihkan dari ' + (age < 1 ? 'baru saja' : age + ' menit lalu') + '.', true);
+  try {
+    var st = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+    if (st.ttId) $('ttId').value = st.ttId;
+    if (st.issue) $('issue').value = st.issue;
+    if (st.detectedKmlUrl) {
+      detectedKmlUrl = st.detectedKmlUrl;
+      detectedKmlName = st.detectedKmlName;
+      renderKml('found', st.detectedKmlName, 100);
     }
-  }
-  return true;
+  } catch(e){}
 }
 
-function clearState() {
-  try { localStorage.removeItem(LS_KEY); } catch (e) {}
-}
-
-function showMsg(type, text, keep) {
-  var el = $('msg');
-  el.className = type;
-  el.innerHTML = text;
-  if (type === 'ok' || type === 'info' || type === 'err') {
-    el.style.display = 'block';
-    if (!keep) setTimeout(function () { el.style.display = 'none'; }, 6000);
-  }
-}
-
-function ddList(id) { return id === 'pic' ? picData : issueData; }
-
-function openDropdown(id) {
-  document.querySelectorAll('.custom-options').forEach(function (el) {
-    if (el.id !== id + 'Dropdown') el.classList.remove('show');
-  });
-  var dd = $(id + 'Dropdown');
-  var q = $(id).value.trim().toLowerCase();
-  var arr = ddList(id).filter(function (x) { return !q || x.toLowerCase().indexOf(q) !== -1; });
-
-  dd.innerHTML = '';
-  if (!ddList(id).length) {
-    var e1 = document.createElement('div');
-    e1.style.cssText = 'color:#999;font-style:italic';
-    e1.textContent = 'Belum ada data di sheet.';
-    dd.appendChild(e1);
-  } else if (!arr.length) {
-    var e2 = document.createElement('div');
-    e2.style.cssText = 'color:#999;font-style:italic';
-    e2.textContent = 'Tidak ada yang cocok.';
-    dd.appendChild(e2);
-  } else {
-    arr.forEach(function (val) {
-      var div = document.createElement('div');
-      div.setAttribute('role', 'option');
-      div.tabIndex = 0;
-      div.textContent = val;
-      var pick = function () { $(id).value = val; dd.classList.remove('show'); saveStateDebounced(); };
-      div.onmousedown = function (e) { e.preventDefault(); pick(); };
-      div.ontouchstart = function () { pick(); };
-      div.onkeydown = function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); $(id).focus(); }
-        else if (e.key === 'ArrowDown' && div.nextSibling) { e.preventDefault(); div.nextSibling.focus(); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); (div.previousSibling || $(id)).focus(); }
-        else if (e.key === 'Escape') { dd.classList.remove('show'); $(id).focus(); }
-      };
-      dd.appendChild(div);
-    });
-  }
-  dd.classList.add('show');
-}
-
-function ddKey(e, id) {
-  var dd = $(id + 'Dropdown');
-  if (e.key === 'ArrowDown') {
-    e.preventDefault();
-    if (!dd.classList.contains('show')) openDropdown(id);
-    var f = dd.querySelector('div[tabindex]'); if (f) f.focus();
-  } else if (e.key === 'Enter') {
-    var first = dd.classList.contains('show') ? dd.querySelector('div[tabindex]') : null;
-    if (first) { e.preventDefault(); $(id).value = first.textContent; dd.classList.remove('show'); saveStateDebounced(); }
-  } else if (e.key === 'Escape') {
-    dd.classList.remove('show');
-  }
-}
-
-function ddBlur(id) {
-  setTimeout(function () {
-    var el = $(id), val = el.value.trim();
-    $(id + 'Dropdown').classList.remove('show');
-    var list = ddList(id);
-    if (!val || !list.length) return;
-    var exact = list.filter(function (x) { return x.toLowerCase() === val.toLowerCase(); })[0];
-    if (exact) { el.value = exact; return; }
-    var part = list.filter(function (x) { return x.toLowerCase().indexOf(val.toLowerCase()) !== -1; });
-    if (part.length === 1) { el.value = part[0]; return; }
-    el.value = '';
-    showMsg('err', '"' + val + '" tidak ada di daftar ' + (id === 'pic' ? 'PIC' : 'Issue') + '.');
-  }, 150);
-}
-document.addEventListener('click', function (e) {
-  if (!e.target.closest('.custom-dropdown')) {
-    document.querySelectorAll('.custom-options').forEach(function (el) { el.classList.remove('show'); });
-  }
-});
-
-api('getInitData').then(function (d) {
-  var restored = restoreState();
-  if (!restored) {
-    $('inputBy').value = d.user || '';
-  } else if (!$('inputBy').value) {
-    $('inputBy').value = d.user || '';
-  }
-  var sel = $('status');
-  sel.innerHTML = '';
-  d.statuses.forEach(function (s) {
-    var o = document.createElement('option'); o.textContent = s; o.value = s; sel.appendChild(o);
-  });
-  picData = d.pics || [];
-  issueData = d.issues || [];
-  actionData = d.actionList || [];
-
-  if ($('ttId').value && !loadedTT) {
-    setTimeout(function () { $('ttId').dispatchEvent(new Event('blur')); }, 500);
-  }
-  if (detectedKmlUrl) renderKmlPreview('found', detectedKmlName, detectedKmlUrl, null);
-
-  muatDaftarKmlManual();
-}).catch(function (e) {
-  showMsg('err', 'Gagal memuat data awal: ' + e.message);
-  restoreState();
-});
-
-if (!document.querySelector('#actions .action')) {
-  addRow();
-  unlockAll(false);
-}
-
-['ttId','issue','startTime','dispatchUrc','restoredTime','impact','problem',
- 'pic','issueKategori','tikor','tikor2','inputBy','status','region'].forEach(function (id) {
-  var el = $(id);
-  if (el) {
-    el.addEventListener('input', saveStateDebounced);
-    el.addEventListener('change', saveStateDebounced);
-  }
-});
-
-$('issue').addEventListener('input', function () {
-  clearTimeout(kmlPreviewTimer);
+// 2. AUTO-MATCH SAAT SUBJECT DIKETIK
+$('issue').addEventListener('input', function() {
+  clearTimeout(kmlTimer);
   var subj = this.value.trim();
-  if (subj.length < 5) {
-    renderKmlPreview('', '', '');
-    detectedKmlUrl = '';
-    detectedKmlName = '';
-    return;
-  }
-  if (ticketClosed) return;
+  saveState();
+  if (subj.length < 3) return;
 
-  kmlPreviewTimer = setTimeout(function () {
-    renderKmlPreview('searching', '', '');
-    api('previewKmlBySubject', { subject: subj }).then(function (r) {
+  kmlTimer = setTimeout(function() {
+    renderKml('searching', '', 0);
+    api('previewKmlBySubject', { subject: subj }).then(function(r) {
       if (r && r.found) {
         detectedKmlUrl = r.url;
         detectedKmlName = r.name;
-        var pct = Math.round((r.score || 0) * 100);
-        renderKmlPreview('found', r.name, r.url, pct);
-        saveStateDebounced();
+        renderKml('found', r.name, Math.round((r.score||0)*100));
+        saveState();
       } else {
         detectedKmlUrl = '';
-        detectedKmlName = '';
-        renderKmlPreview('notfound', '', '');
+        renderKml('notfound', '', 0);
       }
-    }).catch(function (err) {
-      renderKmlPreview('notfound', '', '');
-      console.error('previewKmlBySubject gagal:', err);
+    }).catch(function() {
+      renderKml('notfound', '', 0);
     });
-  }, 800);
+  }, 600);
 });
 
-function renderKmlPreview(state, name, url, pct) {
+function renderKml(state, name, pct) {
   var box = $('kmlPreview');
-  if (!state) { box.style.display = 'none'; return; }
-  box.style.display = 'block';
   box.className = 'kml-box ' + state;
-  if (state === 'searching') {
-    box.innerHTML = '⏳ Mencari file KML/KMZ yang paling mirip dengan Subject...';
-  } else if (state === 'found') {
-    var tt = $('ttId').value.trim();
-    var petaLink = tt
-      ? '<a href="map.html?tt=' + encodeURIComponent(tt) + '&preview=1" target="_blank">🗺️ Lihat Jalur di Peta</a>'
-      : '';
-    var pctText = (pct !== null && pct !== undefined) ? ' <span style="font-weight:normal">(kemiripan ' + pct + '%)</span>' : '';
-    box.innerHTML =
-      '✅ <b>KML/KMZ ditemukan:</b> <span class="kml-name">' + escapeHtml(name) + '</span>' + pctText +
-      '<br><span style="font-size:11px;">Link ini akan otomatis tersimpan ke tiket saat Anda klik Simpan.</span>' +
-      petaLink;
+  if (state === 'searching') box.innerHTML = '⏳ Mencari KMZ otomatis...';
+  else if (state === 'found') {
+    box.innerHTML = '✅ <b>KMZ Terdeteksi Otomatis:</b> ' + name +
+      '<br><a href="map.html?tt=' + encodeURIComponent($('ttId').value) + '&subject=' + encodeURIComponent($('issue').value) + '">🗺️ Buka Peta Sekarang</a>';
   } else if (state === 'notfound') {
-    box.innerHTML = '⚠️ Tidak ada file KML/KMZ yang cocok otomatis. ' +
-      'Gunakan dropdown <b>"Pilih file KML/KMZ"</b> di bawah untuk memilih manual.';
+    box.innerHTML = '⚠️ KMZ belum ketemu. Pastikan ejaan Subject sesuai nama lokasi di Drive.';
   }
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// 3. KLIK "BUKA PETA TRACE" LANGSUNG BAWA TT & SUBJECT KE MAP.HTML
+function bukaPetaOtomatis() {
+  var tt = $('ttId').value.trim();
+  var subj = $('issue').value.trim();
+  saveState();
+  var url = 'map.html?tt=' + encodeURIComponent(tt) + '&subject=' + encodeURIComponent(subj) + '&auto=1';
+  window.open(url, '_blank');
 }
 
-function muatDaftarKmlManual() {
-  api('listMasterKml').then(function(list) {
-    var sel = $('kmlManual');
-    if (!sel) return;
-    sel.innerHTML = '<option value="">-- Pilih file KML/KMZ --</option>';
-    (list || []).forEach(function(item) {
-      var opt = document.createElement('option');
-      opt.value = item.url;
-      opt.textContent = item.name;
-      sel.appendChild(opt);
-    });
-    $('kmlManualWrap').style.display = 'block';
-  }).catch(function(e) {
-    console.error('Gagal muat daftar KML:', e);
-  });
-}
-
-function pilihKmlManual(url) {
-  if (!url) return;
-  var sel = $('kmlManual');
-  var name = sel.options[sel.selectedIndex].textContent;
-  detectedKmlUrl = url;
-  detectedKmlName = name;
-  renderKmlPreview('found', name, url, 100);
-  saveStateDebounced();
-  toast('✅ KML dipilih manual: ' + name);
-}
-
-function lockEl(el, lock) {
-  if (!el) return;
-  el.readOnly = lock;
-  el.style.backgroundColor = '#ffffff';
-  el.style.color = lock ? '#666' : '';
-}
-function unlockAll(clearLoaded) {
-  LOCK_IDS.forEach(function (id) { lockEl($(id), false); });
-  lockEl($('tikor'), false);
-  lockEl($('tikor2'), false);
-  $('btnTikor2').innerHTML = '📍 Ambil Tikor 2';
-  $('btnTikor2').disabled = false;
-  $('btnTikor').innerHTML = '📍 Ambil Tikor';
-  $('btnTikor').disabled = false;
-  if (clearLoaded) {
-    ['issue', 'startTime', 'dispatchUrc', 'problem', 'impact', 'pic', 'issueKategori', 'tikor', 'tikor2'].forEach(function (id) { $(id).value = ''; });
-    hideTikor2();
-  }
-}
-function updateSaveBtn() { $('btnSave').disabled = saving || ticketClosed; }
-
-$('ttId').addEventListener('blur', function () {
-  var self = this;
-  setTimeout(function () {
-    var ttId = self.value.trim();
-    if (!ttId || ttId === loadedTT) return;
-    var seq = ++lookupSeq;
-    showMsg('info', 'Mengecek database tiket...', true);
-
-    api('getTicketData', { ttId: ttId }).then(function (res) {
-      if (seq !== lookupSeq) return;
-      $('msg').style.display = 'none';
-
-      if (res && res.ok) {
-        loadedTT = ttId;
-        $('issue').value = res.issue || '';
-        $('startTime').value = res.startTime || '';
-        $('dispatchUrc').value = res.dispatchUrc || '';
-        $('restoredTime').value = res.restoredTime || '';
-        $('impact').value = res.impact || '';
-        $('problem').value = res.problem || '';
-        $('pic').value = res.pic || '';
-        $('issueKategori').value = res.issueKategori || '';
-        LOCK_IDS.forEach(function (id) { lockEl($(id), true); });
-
-        var tk = $('tikor');
-        tk.value = res.tikor || '';
-        lockEl(tk, !!(res.tikor && String(res.tikor).trim()));
-
-        var tk2 = $('tikor2');
-        tk2.value = res.tikor2 || '';
-        if (res.tikor2) { showTikor2(); lockEl(tk2, true); } else { lockEl(tk2, false); }
-
-        if (res.kmlUrl) {
-          detectedKmlUrl = res.kmlUrl;
-          detectedKmlName = 'KML tersimpan di tiket';
-          renderKmlPreview('found', detectedKmlName, detectedKmlUrl, null);
-        } else {
-          detectedKmlUrl = '';
-          detectedKmlName = '';
-          renderKmlPreview('', '', '');
-        }
-
-        if (res.status === 'Closed') {
-          ticketClosed = true;
-          $('status').value = 'Closed';
-          updateSaveBtn();
-          showMsg('err', 'Tiket ' + ttId + ' sudah CLOSED.');
-          return;
-        }
-        ticketClosed = false;
-        updateSaveBtn();
-        applyNextStart(res.nextStart);
-        $('status').value = (res.status === 'Open' || !res.status) ? 'On Progress' : res.status;
-        showMsg('ok', 'Tiket ditemukan! Isi Action baru.');
-        $('actions').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        saveStateDebounced();
-      } else if (res && res.ok === false) {
-        showMsg('err', 'Gagal cek tiket: ' + res.message);
-      } else {
-        var hadLoaded = !!loadedTT;
-        if (hadLoaded) applyNextStart(null);
-        loadedTT = '';
-        ticketClosed = false;
-        unlockAll(hadLoaded);
-        updateSaveBtn();
-        saveStateDebounced();
+// 4. SAAT LOKET TT DI-LOOKUP, AUTO CARI KMZ DARI SUBJECT TIKET
+$('ttId').addEventListener('blur', function() {
+  var tt = this.value.trim();
+  if (!tt) return;
+  saveState();
+  api('getTicketData', { ttId: tt }).then(function(res) {
+    if (res && res.ok) {
+      $('issue').value = res.issue || '';
+      saveState();
+      if (res.kmlUrl) {
+        detectedKmlUrl = res.kmlUrl;
+        renderKml('found', 'KMZ Tersimpan di Tiket', 100);
+      } else if (res.issue) {
+        $('issue').dispatchEvent(new Event('input'));
       }
-    }).catch(function (err) {
-      if (seq !== lookupSeq) return;
-      showMsg('err', 'Gagal cek tiket: ' + err.message);
-    });
-  }, 250);
-});
-
-function autoRestored() {
-  if (v('status') !== 'Closed' || v('restoredTime')) return;
-  var val = '', last = null;
-  document.querySelectorAll('#actions .action').forEach(function (a) {
-    var d = a.querySelector('.a-date').value, s = a.querySelector('.a-start').value, e = a.querySelector('.a-end').value;
-    if (d && s && e) last = { date: d, start: s, end: e };
+    }
   });
-  if (last) {
-    val = (toMin(last.end) < toMin(last.start) ? addDay(last.date) : last.date) + 'T' + last.end;
-  }
-  var st = v('startTime');
-  if (!val || (st && new Date(val) < new Date(st))) {
-    var n = new Date();
-    n.setMinutes(n.getMinutes() - n.getTimezoneOffset());
-    val = n.toISOString().slice(0, 16);
-  }
-  $('restoredTime').value = val;
-  restoredAuto = true;
-  recalc();
-  saveStateDebounced();
-}
-$('status').addEventListener('change', function () {
-  if (v('status') === 'Closed') autoRestored();
-  else if (restoredAuto) { $('restoredTime').value = ''; restoredAuto = false; recalc(); }
-});
-$('restoredTime').addEventListener('input', function () { restoredAuto = false; });
-
-function applyNextStart(ns) {
-  nextStart = ns || null;
-  var first = document.querySelector('#actions .action');
-  if (!first || first.querySelector('.a-end').value || first.querySelector('.a-desc').value.trim()) return;
-  if (nextStart) {
-    first.querySelector('.a-date').value = nextStart.date;
-    first.querySelector('.a-start').value = nextStart.time;
-  } else {
-    var n = new Date();
-    first.querySelector('.a-date').value = n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate());
-    first.querySelector('.a-start').value = pad(n.getHours()) + ':' + pad(n.getMinutes());
-  }
-  recalc();
-}
-
-function showTikor2() {
-  $('tikor2Wrap').style.display = 'block';
-  $('btnAddTikor2').style.display = 'none';
-}
-function hideTikor2() {
-  $('tikor2Wrap').style.display = 'none';
-  $('btnAddTikor2').style.display = '';
-}
-
-function ambilTikor(n) {
-  var tid = (n === 2) ? 'tikor2' : 'tikor';
-  if (!navigator.geolocation) { alert('Browser Anda tidak mendukung fitur lokasi (GPS).'); return; }
-  var btn = $(n === 2 ? 'btnTikor2' : 'btnTikor'), old = btn.innerHTML;
-  btn.innerHTML = '⏳ Mengambil...'; btn.disabled = true;
-  navigator.geolocation.getCurrentPosition(
-    function (pos) {
-      $(tid).value = pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6);
-      lockEl($(tid), true);
-      btn.innerHTML = '✅ Terkunci'; btn.disabled = false;
-      saveStateDebounced();
-    },
-    function (err) {
-      alert('Gagal mengambil lokasi: ' + err.message);
-      btn.innerHTML = old; btn.disabled = false;
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-}
-
-function toMin(t) {
-  if (!t) return 0;
-  var p = t.split(':');
-  return (+p[0]) * 60 + (+p[1]);
-}
-function addDay(iso) {
-  if (!iso) return '';
-  var d = new Date(iso + 'T00:00:00');
-  d.setDate(d.getDate() + 1);
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-function diffMin(s, e) {
-  if (!s || !e) return 0;
-  var d = toMin(e) - toMin(s);
-  if (d < 0) d += 1440;
-  return d;
-}
-function fmtDur(m) {
-  var h = Math.floor(m / 60), mm = m % 60;
-  return h + ' jam ' + pad(mm) + ' menit';
-}
-
-function recalc() {
-  var st = v('startTime'), rs = v('restoredTime');
-  var durMin = 0, holdMin = 0, totalMin = 0;
-
-  if (st && rs) {
-    var t1 = new Date(st), t2 = new Date(rs);
-    if (t2 > t1) durMin = Math.round((t2 - t1) / 60000);
-  }
-
-  document.querySelectorAll('#actions .action').forEach(function (a) {
-    var s = a.querySelector('.a-start').value, e = a.querySelector('.a-end').value,
-        hold = a.querySelector('.a-hold').checked;
-    var m = diffMin(s, e);
-    a.querySelector('.a-dur').textContent = m + ' menit';
-    totalMin += m;
-    if (hold) holdMin += m;
-  });
-
-  $('durOut').textContent = durMin > 0 ? fmtDur(durMin) + ' (' + durMin + ' menit)' : '-';
-  $('mttrOut').textContent = durMin > 0 ? fmtDur(Math.max(0, durMin - holdMin)) + ' (' + Math.max(0, durMin - holdMin) + ' menit)' : '-';
-  $('totalOut').textContent = fmtDur(totalMin) + ' (' + totalMin + ' menit)';
-}
-
-['startTime', 'restoredTime'].forEach(function (id) { $(id).addEventListener('input', recalc); });
-
-$('startTime').addEventListener('change', function () {
-  var first = document.querySelector('#actions .action');
-  if (first && this.value && !this.readOnly) {
-    var d = this.value.split('T');
-    var date = first.querySelector('.a-date'), st = first.querySelector('.a-start');
-    if (!date.value) date.value = d[0];
-    if (!st.value) st.value = d[1];
-    recalc();
-  }
 });
 
 function addRow() {
-  var wrap = $('actions');
-  var rows = wrap.querySelectorAll('.action');
-  var prev = rows.length ? rows[rows.length - 1] : null;
-  var date = '', start = '';
-
-  if (prev) {
-    var pd = prev.querySelector('.a-date').value, ps = prev.querySelector('.a-start').value,
-        pe = prev.querySelector('.a-end').value;
-    start = pe; date = pd;
-    if (pd && ps && pe && toMin(pe) <= toMin(ps)) date = addDay(pd);
-  } else if (nextStart) {
-    date = nextStart.date;
-    start = nextStart.time;
-  } else {
-    var now = new Date();
-    date = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
-    start = pad(now.getHours()) + ':' + pad(now.getMinutes());
-  }
-
-  var div = document.createElement('div');
-  div.className = 'action';
-  div.innerHTML =
-    '<div class="row">' +
-      '<div><label>Tanggal</label><input type="date" class="a-date" value="' + date + '"></div>' +
-      '<div><label>Mulai</label><input type="time" class="a-start" value="' + start + '"></div>' +
-      '<div><label>Selesai</label><input type="time" class="a-end"></div>' +
-      '<div class="dcell"><label>Durasi</label><span class="pill a-dur">0 menit</span></div>' +
-      '<div style="display:flex;gap:8px;align-items:end">' +
-        '<label class="chk"><input type="checkbox" class="a-hold"> Hold</label>' +
-        '<button type="button" class="btn-del" onclick="delRow(this)">✕</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="custom-dropdown"><textarea class="a-desc" placeholder="Ketik atau pilih deskripsi dari daftar, lalu tambahkan kata sesuai kondisi"></textarea>' +
-      '<div class="custom-options a-opts" role="listbox"></div></div>';
-  wrap.appendChild(div);
-  attachActionSuggest(div);
-  div.addEventListener('input', function(){ recalc(); saveStateDebounced(); });
-  div.addEventListener('change', function(){ recalc(); saveStateDebounced(); });
-  recalc();
-}
-
-function delRow(btn) {
-  var row = btn.closest('.action');
-  var wrap = $('actions');
-  var rows = wrap.querySelectorAll('.action');
-  if (rows.length <= 1) { toast('Minimal 1 langkah action.'); return; }
-  row.remove();
-  recalc();
-  saveStateDebounced();
-}
-
-function attachActionSuggest(row) {
-  var ta = row.querySelector('.a-desc'), box = row.querySelector('.a-opts');
-  var skip = false;
-  var show = function () {
-    if (skip) { skip = false; return; }
-    var q = ta.value.trim().toLowerCase();
-    var list = actionData.filter(function (x) { return !q || x.toLowerCase().indexOf(q) !== -1; }).slice(0, 30);
-    box.innerHTML = '';
-    if (!list.length) { box.classList.remove('show'); return; }
-    list.forEach(function (val) {
-      var d = document.createElement('div');
-      d.setAttribute('role', 'option');
-      d.textContent = val;
-      var pick = function (e) {
-        if (e) e.preventDefault();
-        ta.value = val + ' ';
-        box.classList.remove('show');
-        skip = true;
-        ta.focus();
-        ta.setSelectionRange(ta.value.length, ta.value.length);
-        skip = false;
-        saveStateDebounced();
-      };
-      d.onmousedown = pick;
-      d.ontouchstart = pick;
-      box.appendChild(d);
-    });
-    box.classList.add('show');
-  };
-  ta.addEventListener('input', show);
-  ta.addEventListener('focus', show);
-  ta.addEventListener('blur', function () { setTimeout(function(){ box.classList.remove('show'); }, 200); });
-}
-
-$('fotos').addEventListener('change', function (e) {
-  var files = Array.prototype.slice.call(e.target.files || []);
-  if (!files.length) return;
-  if (photos.length + files.length > 6) {
-    toast('Maksimal 6 foto total.');
-    files = files.slice(0, 6 - photos.length);
-  }
-  files.forEach(function (file) {
-    pendingPhotos++;
-    compressImage(file).then(function (dataUrl) {
-      photos.push({ dataUrl: dataUrl });
-      renderThumbs();
-      pendingPhotos--;
-    }).catch(function (err) {
-      toast('Gagal proses foto: ' + err.message);
-      pendingPhotos--;
-    });
-  });
-  e.target.value = '';
-});
-
-function compressImage(file) {
-  return new Promise(function (resolve, reject) {
-    var reader = new FileReader();
-    reader.onload = function (ev) {
-      var img = new Image();
-      img.onload = function () {
-        var MAX = 1280;
-        var w = img.width, h = img.height;
-        if (w > MAX || h > MAX) {
-          var r = Math.min(MAX / w, MAX / h);
-          w = Math.round(w * r); h = Math.round(h * r);
-        }
-        var canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        var ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = function () { reject(new Error('Gambar tidak valid')); };
-      img.src = ev.target.result;
-    };
-    reader.onerror = function () { reject(new Error('Gagal baca file')); };
-    reader.readAsDataURL(file);
-  });
-}
-
-function renderThumbs() {
-  var wrap = $('thumbs');
-  wrap.innerHTML = '';
-  photos.forEach(function (ph, i) {
-    var div = document.createElement('div');
-    div.className = 'thumb';
-    div.innerHTML =
-      '<img src="' + ph.dataUrl + '">' +
-      '<span>' + (i + 1) + '</span>' +
-      '<button type="button" onclick="removePhoto(' + i + ')">✕</button>';
-    wrap.appendChild(div);
-  });
-}
-function removePhoto(i) {
-  photos.splice(i, 1);
-  renderThumbs();
+  var d = document.createElement('div');
+  d.innerHTML = '<input type="date" class="d"> <input type="time" class="s"> <input type="time" class="e"> <input class="desc" placeholder="Tindakan">';
+  $('actions').appendChild(d);
 }
 
 function save() {
-  if (saving) return;
-  if (ticketClosed) { showMsg('err', 'Tiket sudah CLOSED.'); return; }
-  if (pendingPhotos > 0) { toast('Tunggu foto selesai diproses...'); return; }
-
-  var ttId = v('ttId').trim();
-  var issue = v('issue').trim();
-  var startTime = v('startTime');
-  var inputBy = v('inputBy').trim();
-  var region = v('region');
-
-  if (!ttId) { showMsg('err', 'Ticket No wajib diisi.'); $('ttId').focus(); return; }
-  if (!issue) { showMsg('err', 'Subject wajib diisi.'); $('issue').focus(); return; }
-  if (!startTime) { showMsg('err', 'Down time wajib diisi.'); $('startTime').focus(); return; }
-  if (!inputBy) { showMsg('err', 'Input By wajib diisi.'); $('inputBy').focus(); return; }
-
-  var actions = [];
-  document.querySelectorAll('#actions .action').forEach(function (a) {
-    var d = a.querySelector('.a-date').value,
-        s = a.querySelector('.a-start').value,
-        e = a.querySelector('.a-end').value,
-        hold = a.querySelector('.a-hold').checked,
-        desc = a.querySelector('.a-desc').value;
-    if (d && s && e) actions.push({ date: d, start: s, end: e, hold: hold, desc: desc });
-  });
-  if (!actions.length) {
-    showMsg('err', 'Minimal 1 langkah action lengkap.');
-    return;
-  }
-
-  var photoPayloads = photos.map(function (ph) {
-    var parts = ph.dataUrl.split(',');
-    var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
-    return { data: parts[1], mime: mime };
-  });
-
-  var payload = {
-    ttId: ttId, issue: issue, region: region,
-    startTime: startTime,
-    dispatchUrc: v('dispatchUrc'),
-    restoredTime: v('restoredTime'),
-    problem: v('problem').trim(),
-    impact: v('impact').trim(),
-    pic: v('pic').trim(),
-    issueKategori: v('issueKategori').trim(),
-    tikor: v('tikor').trim(),
-    tikor2: v('tikor2').trim(),
-    inputBy: inputBy,
-    status: v('status'),
-    actions: actions,
-    photos: photoPayloads,
-    kmlUrl: detectedKmlUrl || ''
-  };
-
-  saving = true;
-  updateSaveBtn();
-  showMsg('info', 'Menyimpan... Mohon tunggu.', true);
-
-  api('submitForm', payload).then(function (res) {
-    saving = false;
-    updateSaveBtn();
-    if (!res || !res.ok) {
-      showMsg('err', 'Gagal simpan: ' + (res && res.message || 'tidak diketahui'));
-      return;
-    }
-    clearState();
-    photos = [];
-    renderThumbs();
-
-    var extra = '';
-    if (res.docUrl) extra += '<br>📄 <a href="' + res.docUrl + '" target="_blank">Buka Laporan Doc</a>';
-    if (res.slideUrl) extra += '<br>📊 <a href="' + res.slideUrl + '" target="_blank">Buka Laporan Slides</a>';
-    if (res.tgStatus) extra += '<br>📨 Telegram: ' + escapeHtml(res.tgStatus);
-    if (res.slideWarn) extra += '<br>⚠️ ' + escapeHtml(res.slideWarn);
-
-    showMsg('ok', '✅ Laporan tiket <b>' + escapeHtml(res.ttId) + '</b> berhasil disimpan!' + extra, true);
-    toast('✅ Tersimpan!');
-
-    if (res.kmlUrl && !detectedKmlUrl) {
-      detectedKmlUrl = res.kmlUrl;
-      renderKmlPreview('found', 'KML tersimpan', res.kmlUrl, null);
-    }
-
-    if (res.status === 'Closed') {
-      ticketClosed = true;
-      $('status').value = 'Closed';
-      updateSaveBtn();
-    } else {
-      $('actions').innerHTML = '';
-      nextStart = res.nextStart || null;
-      addRow();
-      applyNextStart(nextStart);
-    }
-    saveStateDebounced();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }).catch(function (err) {
-    saving = false;
-    updateSaveBtn();
-    showMsg('err', 'Gagal simpan: ' + err.message);
-  });
+  alert('Simpan');
 }
+
+window.addEventListener('DOMContentLoaded', restoreState);
 </script>
 </body>
 </html>
