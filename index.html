@@ -504,7 +504,7 @@ api('getInitData').then(function (d) {
   if ($('ttId').value && !loadedTT) {
     setTimeout(function () { $('ttId').dispatchEvent(new Event('blur')); }, 500);
   }
-  if (detectedKmlUrl) renderKmlPreview('found', detectedKmlName, detectedKmlUrl);
+  if (detectedKmlUrl) renderKmlPreview('found', detectedKmlName, detectedKmlUrl, null);
 
   muatDaftarKmlManual();
 }).catch(function (e) {
@@ -570,7 +570,7 @@ function renderKmlPreview(state, name, url, pct) {
     var petaLink = tt
       ? '<a href="map.html?tt=' + encodeURIComponent(tt) + '&preview=1" target="_blank">🗺️ Lihat Jalur di Peta</a>'
       : '';
-    var pctText = pct ? ' <span style="font-weight:normal">(kemiripan ' + pct + '%)</span>' : '';
+    var pctText = (pct !== null && pct !== undefined) ? ' <span style="font-weight:normal">(kemiripan ' + pct + '%)</span>' : '';
     box.innerHTML =
       '✅ <b>KML/KMZ ditemukan:</b> <span class="kml-name">' + escapeHtml(name) + '</span>' + pctText +
       '<br><span style="font-size:11px;">Link ini akan otomatis tersimpan ke tiket saat Anda klik Simpan.</span>' +
