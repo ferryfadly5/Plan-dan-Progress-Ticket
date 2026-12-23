@@ -61,7 +61,14 @@ function tambah(teks,nama,warna){
   var geo=toGeoJSON.kml(new DOMParser().parseFromString(teks,'text/xml'));
   L.geoJSON(geo,{
     style:{color:warna,weight:4},
-    onEachFeature:function(f,l){l.bindPopup(aman(f.properties.name||nama));}
+    onEachFeature:function(f,l){
+      var isi=aman(f.properties.name||nama);
+      if(f.geometry&&f.geometry.type==='Point'){
+        var c=f.geometry.coordinates;
+        isi+='<br><a target="_blank" href="https://www.google.com/maps?q='+c[1]+','+c[0]+'">🧭 Navigasi ke titik ini</a>';
+      }
+      l.bindPopup(isi);
+    }
   }).addTo(jalur);
 }
 function pas(){var b=jalur.getBounds();if(b.isValid())map.fitBounds(b,{padding:[30,30]});}
