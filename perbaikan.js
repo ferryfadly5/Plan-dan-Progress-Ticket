@@ -76,3 +76,10 @@
     if (state === 'notfound' && errorKml) $('kmlPreview').textContent = '❌ Error server: ' + errorKml;
   };
 })();
+// daftar PIC, Issue, dan Action bisa digeser di HP
+document.addEventListener('touchstart', function (e) {
+  if (e.target.closest('.custom-options')) e.stopPropagation();
+}, true);
+var gayaGeser = document.createElement('style');
+gayaGeser.textContent = '.custom-options{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}';
+document.head.appendChild(gayaGeser);
