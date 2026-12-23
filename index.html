@@ -415,7 +415,6 @@ function openDropdown(id) {
       div.setAttribute('role', 'option'); div.tabIndex = 0; div.textContent = val;
       var pick = function () { $(id).value = val; dd.classList.remove('show'); saveStateDebounced(); };
       div.onmousedown = function (e) { e.preventDefault(); pick(); };
-      div.ontouchstart = function () { pick(); };
       div.onkeydown = function (e) {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); $(id).focus(); }
         else if (e.key === 'ArrowDown' && div.nextSibling) { e.preventDefault(); div.nextSibling.focus(); }
@@ -762,7 +761,7 @@ function attachActionSuggest(row) {
         skip = true; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); skip = false;
         saveStateDebounced();
       };
-      d.onmousedown = pick; d.ontouchstart = pick; box.appendChild(d);
+      d.onmousedown = pick; box.appendChild(d);
     });
     box.classList.add('show');
   };
@@ -876,6 +875,6 @@ function save() {
   });
 }
 </script>
-  <script src="perbaikan.js"></script>
+  <script src="perbaikan.js?v=3"></script>
 </body>
 </html>
