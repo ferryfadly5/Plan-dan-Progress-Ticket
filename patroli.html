@@ -19,6 +19,22 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 .dua{display:flex;gap:8px;align-items:flex-end}.dua>*{flex:1;min-width:0}
 #peta{height:320px;border-radius:8px;margin-bottom:8px;position:relative;z-index:0}
 #kml,#pesan{font-size:13px;margin:8px 0;font-weight:bold}
+
+/* ===== COMBOBOX ===== */
+.custom-dropdown{position:relative;width:100%}
+.custom-dropdown input{cursor:text}
+.custom-options{
+  display:none;position:absolute;top:100%;left:0;right:0;z-index:999;
+  background:#fff;border:1px solid #dde2ea;border-radius:6px;
+  max-height:200px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,.15);
+}
+.custom-options.show{display:block}
+.custom-options div{
+  padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px;
+}
+.custom-options div:hover,.custom-options div:active,.custom-options div:focus{
+  background:#e8f0f8;color:#1F4E78;font-weight:bold;outline:none;
+}
 </style>
 </head>
 <body>
@@ -37,11 +53,34 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     <label>Jam Mulai<input type="time" id="mulai"></label>
     <label>Jam Selesai<input type="time" id="selesai"></label>
   </div>
-  <label>Nama Petugas *<input id="petugas"></label>
-  <!-- PERBAIKAN: dari input menjadi select -->
-  <label>Team *<select id="team"></select></label>
-  <label>Area<select id="area"></select></label>
-  <label>Location<input id="lokasi"></label>
+
+  <!-- ComboBox Petugas -->
+  <label>Nama Petugas *
+    <div class="custom-dropdown">
+      <input id="petugas" placeholder="Klik atau ketik nama petugas..." autocomplete="off"
+             onclick="openDD('petugas')" oninput="openDD('petugas')" onblur="ddBlur('petugas')">
+      <div id="petugasDropdown" class="custom-options"></div>
+    </div>
+  </label>
+
+  <!-- ComboBox Team -->
+  <label>Team *
+    <div class="custom-dropdown">
+      <input id="team" placeholder="Klik atau ketik team..." autocomplete="off"
+             onclick="openDD('team')" oninput="openDD('team')" onblur="ddBlur('team')">
+      <div id="teamDropdown" class="custom-options"></div>
+    </div>
+  </label>
+
+  <!-- ComboBox Area -->
+  <label>Area
+    <div class="custom-dropdown">
+      <input id="area" placeholder="Klik atau ketik area..." autocomplete="off"
+             onclick="openDD('area')" oninput="openDD('area')" onblur="ddBlur('area')">
+      <div id="areaDropdown" class="custom-options"></div>
+    </div>
+  </label>
+
   <label>Jenis Pekerjaan<input id="pekerjaan" value="Patroli"></label>
   <label>Foto Kegiatan Patroli, maks 5 (ada atau tidak ada temuan)<input type="file" id="fotoUmum" accept="image/*" multiple></label>
   <label>Keterangan<textarea id="keterangan"></textarea></label>
@@ -58,10 +97,17 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 <script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
 <script>
 var GAS_URL='https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
-var TEAM=['Team 1','Team 2','Team 3','Team 4','Team 5','Team FI'];
-var AREA=['Medan Sunggal','Medan Belawan','Medan Tembung','Medan Amplas','Medan Johor'];
-var JENIS=['Kabel kendur','Kabel rendah','Galian / proyek','Tiang miring / rusak','Perintisan / dahan pohon','JB rusak / terbuka','Potensi vandalisme','Lainnya'];
+
+var DEFAULT_TEAM=['Team 1','Team 2','Team 3','Team 4','Team 5','Team FI'];
+var DEFAULT_AREA=['Medan Sunggal','Medan Belawan','Medan Tembung','Medan Amplas','Medan Johor'];
+var DEFAULT_JENIS=['Kabel kendur','Kabel rendah','Galian / proyek','Tiang miring / rusak','Perintisan / dahan pohon','JB rusak / terbuka','Potensi vandalisme','Lainnya'];
+
+var DATA_PETUGAS=[];
+var DATA_TEAM=DEFAULT_TEAM.slice();
+var DATA_AREA=DEFAULT_AREA.slice();
+var DATA_JENIS=DEFAULT_JENIS.slice();
 var WARNA={Tinggi:'#c0392b',Sedang:'#e67e22',Rendah:'#f1c40f'};
+
 function $(id){return document.getElementById(id);}
 function api(action,data){
   return fetch(GAS_URL+'?action='+action,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data||{})})
@@ -74,11 +120,116 @@ var jalur=L.featureGroup().addTo(map),saya,kmlUrl='',timer,urut=0,noPatroli='';
 
 function popup(teks){var d=document.createElement('div');d.textContent=teks;return d;}
 function koordinat(t){var p=String(t).split(',').map(parseFloat);return p.length===2&&!p.some(isNaN)?p:null;}
+function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).join('');}
 
-// PERBAIKAN: isi dropdown Team & Area saat halaman siap
-$('team').innerHTML = opsi(TEAM);
-$('area').innerHTML = opsi(AREA);
+// ===== COMBOBOX LOGIC =====
+function getList(id){
+  if(id==='petugas') return DATA_PETUGAS;
+  if(id==='team') return DATA_TEAM;
+  if(id==='area') return DATA_AREA;
+  if(id==='jenis') return DATA_JENIS;
+  return [];
+}
 
+function openDD(id){
+  // Tutup dropdown lain
+  document.querySelectorAll('.custom-options').forEach(function(el){
+    if(el.id!==id+'Dropdown') el.classList.remove('show');
+  });
+
+  var input = $(id);
+  var dd = $(id+'Dropdown');
+  if(!input || !dd) return;
+
+  var q = input.value.trim().toLowerCase();
+  var list = getList(id);
+  var filtered = list.filter(function(x){
+    return !q || x.toLowerCase().indexOf(q)!==-1;
+  });
+
+  dd.innerHTML = '';
+  if(!list.length){
+    var e1 = document.createElement('div');
+    e1.style.cssText = 'color:#999;font-style:italic';
+    e1.textContent = 'Belum ada data di sheet.';
+    dd.appendChild(e1);
+  } else if(!filtered.length){
+    var e2 = document.createElement('div');
+    e2.style.cssText = 'color:#999;font-style:italic';
+    e2.textContent = 'Tidak ada yang cocok.';
+    dd.appendChild(e2);
+  } else {
+    filtered.forEach(function(val){
+      var div = document.createElement('div');
+      div.setAttribute('role','option');
+      div.tabIndex = 0;
+      div.textContent = val;
+      var pick = function(){
+        input.value = val;
+        dd.classList.remove('show');
+        simpanDraft();
+      };
+      div.onmousedown = function(e){ e.preventDefault(); pick(); };
+      div.ontouchstart = function(e){ e.preventDefault(); pick(); };
+      div.onkeydown = function(e){
+        if(e.key==='Enter' || e.key===' '){
+          e.preventDefault(); pick(); input.focus();
+        } else if(e.key==='ArrowDown' && div.nextSibling){
+          e.preventDefault(); div.nextSibling.focus();
+        } else if(e.key==='ArrowUp'){
+          e.preventDefault(); (div.previousSibling || input).focus();
+        } else if(e.key==='Escape'){
+          dd.classList.remove('show'); input.focus();
+        }
+      };
+      dd.appendChild(div);
+    });
+  }
+  dd.classList.add('show');
+}
+
+function ddBlur(id){
+  setTimeout(function(){
+    var dd = $(id+'Dropdown');
+    if(dd) dd.classList.remove('show');
+  }, 200);
+}
+
+// Tutup semua dropdown saat klik di luar
+document.addEventListener('click', function(e){
+  if(!e.target.closest('.custom-dropdown')){
+    document.querySelectorAll('.custom-options').forEach(function(el){ el.classList.remove('show'); });
+  }
+});
+
+// ===== LOAD DATA DARI SHEET =====
+api('getInitData').then(function(d){
+  DATA_PETUGAS = d.pics || [];
+  if(d.teamList && d.teamList.length) DATA_TEAM = d.teamList;
+  if(d.areaList && d.areaList.length) DATA_AREA = d.areaList;
+  if(d.jenisList && d.jenisList.length) DATA_JENIS = d.jenisList;
+
+  // Pilih otomatis petugas dari localStorage kalau ada
+  try{
+    var saved = localStorage.getItem('petugas_patroli');
+    if(saved && DATA_PETUGAS.indexOf(saved)!==-1) $('petugas').value = saved;
+  }catch(e){}
+
+  // Restore draft setelah data siap
+  try{
+    var dr = JSON.parse(localStorage.getItem('draft_patroli'));
+    if(dr){
+      noPatroli = dr.no || '';
+      UMUM.forEach(function(f){ if(dr[f]) $(f).value = dr[f]; });
+      (dr.temuan||[]).forEach(buatTemuan);
+      if(dr.segment) $('segment').dispatchEvent(new Event('input',{bubbles:true}));
+    }
+  }catch(e){}
+}).catch(function(e){
+  console.error('Gagal muat data awal:', e);
+});
+
+// ===== SEGMENT -> KMZ =====
 $('segment').addEventListener('input',function(e){
   if(e.isTrusted)noPatroli='';
   clearTimeout(timer);kmlUrl='';jalur.clearLayers();
@@ -131,11 +282,20 @@ function kecilkan(file){
     img.src=url;
   });
 }
-function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).join('');}
 
+// ===== TEMUAN =====
 function buatTemuan(isi){
   var d=document.createElement('div');d.className='kartu t';
-  d.innerHTML='<label>Jenis Temuan<select class="jenis">'+opsi(JENIS)+'</select></label>'+
+
+  // ComboBox Jenis Temuan di dalam kartu temuan
+  var idJenis = 'jenis_' + Math.random().toString(36).slice(2,8);
+  d.innerHTML =
+    '<label>Jenis Temuan' +
+      '<div class="custom-dropdown">' +
+        '<input class="jenis" id="'+idJenis+'" placeholder="Klik atau ketik jenis temuan..." autocomplete="off">' +
+        '<div class="custom-options" id="'+idJenis+'Dropdown"></div>' +
+      '</div>' +
+    '</label>'+
     '<label>No TT PMI (boleh diisi belakangan)<input class="pmi"></label>'+
     '<label>Tingkat Risiko<select class="risiko">'+opsi(['Rendah','Sedang','Tinggi'])+'</select></label>'+
     '<div class="dua"><label>Tikor<input class="tikor" placeholder="Lat, Long"></label><label><button type="button" class="ambil">📍 Ambil Tikor</button></label></div>'+
@@ -152,14 +312,56 @@ function buatTemuan(isi){
     '<label>Foto On Progress<input type="file" class="fotoP" accept="image/*"></label>'+
     '<label>Foto Sesudah<input type="file" class="foto2" accept="image/*"></label>'+
     '<button type="button" class="hapus">✕ Hapus Temuan</button>';
-  var jenis=d.querySelector('.jenis');
-  function aturAwas(){d.querySelector('.awas').style.display=/Galian|pohon/.test(jenis.value)?'block':'none';}
-  jenis.onchange=aturAwas;
+
+  // Pasang ComboBox untuk Jenis Temuan
+  var jenisInput = d.querySelector('.jenis');
+  var jenisDD = d.querySelector('#'+idJenis+'Dropdown');
+  jenisInput.addEventListener('click', function(){ openJenisDD(jenisInput, jenisDD); });
+  jenisInput.addEventListener('input', function(){ openJenisDD(jenisInput, jenisDD); });
+  jenisInput.addEventListener('blur', function(){ setTimeout(function(){ jenisDD.classList.remove('show'); }, 200); });
+
+  function openJenisDD(inp, dd){
+    document.querySelectorAll('.custom-options').forEach(function(el){
+      if(el!==dd) el.classList.remove('show');
+    });
+    var q = inp.value.trim().toLowerCase();
+    var list = DATA_JENIS.filter(function(x){ return !q || x.toLowerCase().indexOf(q)!==-1; });
+    dd.innerHTML = '';
+    if(!list.length){
+      var e = document.createElement('div');
+      e.style.cssText = 'color:#999;font-style:italic';
+      e.textContent = 'Tidak ada yang cocok.';
+      dd.appendChild(e);
+    } else {
+      list.forEach(function(val){
+        var div = document.createElement('div');
+        div.textContent = val;
+        var pick = function(){ inp.value = val; dd.classList.remove('show'); simpanDraft(); };
+        div.onmousedown = function(e){ e.preventDefault(); pick(); };
+        div.ontouchstart = function(e){ e.preventDefault(); pick(); };
+        dd.appendChild(div);
+      });
+    }
+    dd.classList.add('show');
+  }
+
+  function aturAwas(){
+    d.querySelector('.awas').style.display=/Galian|pohon/i.test(jenisInput.value)?'block':'none';
+  }
+  jenisInput.addEventListener('change', aturAwas);
+
   [].forEach.call(d.querySelectorAll('[data-ke]'),function(b){
-    b.onclick=function(){d.querySelector('.'+b.dataset.ke).value=new Date().toTimeString().slice(0,5);simpanDraft();};
+    b.onclick=function(){
+      d.querySelector('.'+b.dataset.ke).value=new Date().toTimeString().slice(0,5);
+      simpanDraft();
+    };
   });
-  KOLOM.forEach(function(c){if(isi&&isi[c])d.querySelector('.'+c).value=isi[c];});
+
+  KOLOM.forEach(function(c){
+    if(isi && isi[c] && d.querySelector('.'+c)) d.querySelector('.'+c).value = isi[c];
+  });
   aturAwas();
+
   d.querySelector('.hapus').onclick=function(){d.remove();simpanDraft();};
   d.querySelector('.ambil').onclick=function(){
     var b=this;b.textContent='⏳';
@@ -176,7 +378,9 @@ function kirim(sebagian,tombol){
   if(sebagian&&!document.querySelector('.t')){$('pesan').textContent='❌ Tambahkan temuan dulu.';return;}
   var p={kmlUrl:kmlUrl,no:noPatroli,lanjutan:!!noPatroli};
   UMUM.forEach(function(f){p[f]=$(f).value.trim();});
-  if(!p.ttId||!p.segment||!p.tanggal||!p.petugas||!p.team){$('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, nama, dan team.';return;}
+  if(!p.ttId||!p.segment||!p.tanggal||!p.petugas||!p.team){
+    $('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, nama, dan team.';return;
+  }
   tombol.disabled=true;$('pesan').textContent='⏳ Menyimpan...';
   Promise.all([].map.call(document.querySelectorAll('.t'),function(d){
     var t=bacaTemuan(d);
@@ -196,7 +400,7 @@ function kirim(sebagian,tombol){
         $('pesan').textContent+=' — silakan lanjut patroli.';return;
       }
       noPatroli='';
-      ['segment','mulai','selesai','keterangan','lokasi','fotoUmum'].forEach(function(f){$(f).value='';});
+      ['segment','mulai','selesai','keterangan','fotoUmum'].forEach(function(f){$(f).value='';});
       $('temuan').innerHTML='';$('kml').textContent='';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
       try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
     }).catch(function(e){$('pesan').textContent='❌ '+e.message;})
@@ -204,9 +408,19 @@ function kirim(sebagian,tombol){
 }
 $('simpan').onclick=function(){kirim(false,this);};
 $('sebagian').onclick=function(){kirim(true,this);};
+
 var KOLOM=['pmi','jenis','risiko','tikor','tindakan','status','awasMulai','awasSelesai','pelaksana','kontak','jarak','kondisi'];
-var UMUM=['ttId','segment','tanggal','mulai','selesai','petugas','team','area','lokasi','pekerjaan','keterangan'];
-function bacaTemuan(d){var t={};KOLOM.forEach(function(c){t[c]=d.querySelector('.'+c).value;});return t;}
+var UMUM=['ttId','segment','tanggal','mulai','selesai','petugas','team','area','pekerjaan','keterangan'];
+
+function bacaTemuan(d){
+  var t={};
+  KOLOM.forEach(function(c){
+    var el = d.querySelector('.'+c);
+    t[c] = el ? el.value : '';
+  });
+  return t;
+}
+
 function simpanDraft(){
   var s={no:noPatroli,temuan:[].map.call(document.querySelectorAll('.t'),bacaTemuan)};
   UMUM.forEach(function(f){s[f]=$(f).value;});
@@ -214,22 +428,13 @@ function simpanDraft(){
 }
 document.addEventListener('input',simpanDraft);
 document.addEventListener('change',simpanDraft);
+
 $('hapusDraft').onclick=function(){
   try{localStorage.removeItem('draft_patroli');}catch(e){}
   location.reload();
 };
 var n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());
 $('tanggal').value=n.toISOString().slice(0,10);
-try{$('petugas').value=localStorage.getItem('petugas_patroli')||'';}catch(e){}
-try{
-  var dr=JSON.parse(localStorage.getItem('draft_patroli'));
-  if(dr){
-    noPatroli=dr.no||'';
-    UMUM.forEach(function(f){if(dr[f])$(f).value=dr[f];});
-    (dr.temuan||[]).forEach(buatTemuan);
-    if(dr.segment)$('segment').dispatchEvent(new Event('input',{bubbles:true}));
-  }
-}catch(e){}
 </script>
 </body>
 </html>
