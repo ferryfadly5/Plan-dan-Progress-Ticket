@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form Patroli Fiber Optik</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;font-size:14px;color:#1c2430}
+header{background:#1F4E78;color:#fff;padding:16px}
+h1{margin:0;font-size:18px}
+main{max-width:760px;margin:0 auto;padding:12px}
+.kartu{border:1px solid #dde2ea;border-radius:10px;padding:12px;margin-bottom:12px}
+label{display:block;font-weight:bold;font-size:12px;margin-bottom:8px}
+input,select,textarea{width:100%;padding:9px;border:1px solid #dde2ea;border-radius:6px;font-size:16px;margin-top:4px;background:#fff}
+button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:pointer;background:#e8f0f8;color:#1F4E78}
+.utama{background:#1F4E78;color:#fff;width:100%}
+.dua{display:flex;gap:8px;align-items:flex-end}.dua>*{flex:1;min-width:0}
+#peta{height:320px;border-radius:8px;margin-bottom:8px;position:relative;z-index:0}
+#kml,#pesan{font-size:13px;margin:8px 0;font-weight:bold}
+</style>
+</head>
+<body>
+<header><h1>Form Patroli Fiber Optik</h1></header>
+<main>
+<div class="kartu">
+  <label>No TT PMR *<input id="ttId" autocomplete="off"></label>
+  <label>Segment / Nama Jalur *<input id="segment" placeholder="cth: Pasar II Marelan - Tanah Enam Ratus"></label>
+  <div id="kml"></div>
+  <div id="peta"></div>
+  <button id="posisi">📍 Posisi Saya</button>
+</div>
+<div class="kartu">
+  <label>Tanggal *<input type="date" id="tanggal"></label>
+  <div class="dua">
+    <label>Jam Mulai<input type="time" id="mulai"></label>
+    <label>Jam Selesai<input type="time" id="selesai"></label>
+  </div>
+  <label>Petugas Patroli *<input id="petugas"></label>
+  <label>Keterangan<textarea id="keterangan"></textarea></label>
+</div>
+<div id="temuan"></div>
+<button id="tambah">+ Tambah Temuan</button>
+<p style="font-size:12px">Jika tidak ada temuan, langsung simpan. Laporan dicatat sebagai Aman.</p>
+<button class="utama" id="simpan">Simpan Patroli</button>
+<div id="pesan"></div>
+<button id="hapusDraft" style="margin-top:8px">Kosongkan Form</button>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
+<script>
+var GAS_URL='https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
+var JENIS=['Kabel kendur','Kabel rendah','Galian / proyek','Tiang miring / rusak','Perintisan / dahan pohon','JB rusak / terbuka','Potensi vandalisme','Lainnya'];
+var WARNA={Tinggi:'#c0392b',Sedang:'#e67e22',Rendah:'#f1c40f'};
+function $(id){return document.getElementById(id);}
+function api(action,data){
+  return fetch(GAS_URL+'?action='+action,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data||{})})
+    .then(function(r){return r.json();})
+    .then(function(j){if(!j.ok)throw new Error(j.error);return j.data;});
+}
+var map=L.map('peta').setView([3.65,98.67],11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
+var jalur=L.featureGroup().addTo(map),saya,kmlUrl='',timer,urut=0;
+
+function popup(teks){var d=document.createElement('div');d.textContent=teks;return d;}
+function koordinat(t){var p=String(t).split(',').map(parseFloat);return p.length===2&&!p.some(isNaN)?p:null;}
+
+$('segment').addEventListener('input',function(){
+  clearTimeout(timer);kmlUrl='';jalur.clearLayers();
+  var s=this.value.trim(),no=++urut;
+  if(s.length<3){$('kml').textContent='';return;}
+  timer=setTimeout(function(){
+    $('kml').textContent='⏳ Mencari KMZ...';
+    api('getTicketKml',{subject:s}).then(function(d){
+      if(no!==urut)return;
+      if(!d.found){$('kml').textContent='⚠️ KMZ belum ditemukan';return;}
+      kmlUrl=d.url;$('kml').textContent='✅ '+d.name;
+      L.geoJSON(toGeoJSON.kml(new DOMParser().parseFromString(d.kml,'text/xml')),{
+        style:{color:'#2980b9',weight:4},
+        onEachFeature:function(f,l){l.bindPopup(popup(f.properties.name||d.name));}
+      }).addTo(jalur);
+      if(jalur.getBounds().isValid())map.fitBounds(jalur.getBounds());
+      return api('getPatroli',{url:kmlUrl}).then(function(list){
+        if(no!==urut)return;
+        list.forEach(function(x){
+          var p=koordinat(x.tikor);
+          if(p)L.circleMarker(p,{radius:8,color:'#fff',fillColor:WARNA[x.risiko]||'#1e8e4e',fillOpacity:1})
+            .bindPopup(popup(x.tanggal+' | '+x.jenis+' | '+x.risiko+' | '+x.status)).addTo(jalur);
+        });
+      });
+    }).catch(function(e){if(no===urut)$('kml').textContent='❌ '+e.message;});
+  },700);
+});
+
+map.on('locationfound',function(e){
+  if(!saya)saya=L.circleMarker(e.latlng,{radius:8,color:'#fff',fillColor:'#1a73e8',fillOpacity:1}).addTo(map);
+  saya.setLatLng(e.latlng);map.setView(e.latlng,16);
+});
+map.on('locationerror',function(e){alert('Lokasi gagal: '+e.message);});
+$('posisi').onclick=function(){map.locate({enableHighAccuracy:true});};
+
+function kecilkan(file){
+  return createImageBitmap(file).then(function(img){
+    var r=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=img.width*r;c.height=img.height*r;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return{data:c.toDataURL('image/jpeg',0.8).split(',')[1],mime:'image/jpeg'};
+  });
+}
+function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).join('');}
+function buatTemuan(isi){
+  var d=document.createElement('div');d.className='kartu t';
+  d.innerHTML='<label>Jenis Temuan<select class="jenis">'+opsi(JENIS)+'</select></label>'+
+    '<label>Tingkat Risiko<select class="risiko">'+opsi(['Rendah','Sedang','Tinggi'])+'</select></label>'+
+    '<div class="dua"><label>Tikor<input class="tikor" placeholder="Lat, Long"></label><label><button type="button" class="ambil">📍 Ambil Tikor</button></label></div>'+
+    '<label>Tindakan / Rekomendasi<textarea class="tindakan"></textarea></label>'+
+    '<label>Status<select class="status">'+opsi(['Belum ditindaklanjuti','Selesai'])+'</select></label>'+
+    '<div class="awas" style="display:none;background:#fff8e1;padding:10px;border-radius:8px;margin-bottom:8px"><b>Pengawasan</b>'+
+      '<div class="dua"><label>Mulai Awasi<input type="time" class="awasMulai"></label><label><button type="button" data-ke="awasMulai">Sekarang</button></label></div>'+
+      '<div class="dua"><label>Selesai Awasi<input type="time" class="awasSelesai"></label><label><button type="button" data-ke="awasSelesai">Sekarang</button></label></div>'+
+      '<label>Pelaksana Pekerjaan<input class="pelaksana" placeholder="Kontraktor / PLN / PDAM / warga"></label>'+
+      '<label>Nama &amp; No HP Penanggung Jawab<input class="kontak"></label>'+
+      '<label>Jarak ke Kabel (meter)<input type="number" min="0" step="0.1" class="jarak"></label>'+
+      '<label>Kondisi Kabel Setelah Selesai<select class="kondisi">'+opsi(['','Aman','Terdampak','Belum selesai, kunjungi lagi'])+'</select></label></div>'+
+    '<label>Foto Sebelum<input type="file" class="foto" accept="image/*"></label>'+
+    '<label>Foto Sesudah<input type="file" class="foto2" accept="image/*"></label>'+
+    '<button type="button" class="hapus">✕ Hapus Temuan</button>';
+  var jenis=d.querySelector('.jenis');
+  function aturAwas(){d.querySelector('.awas').style.display=/Galian|pohon/.test(jenis.value)?'block':'none';}
+  jenis.onchange=aturAwas;
+  [].forEach.call(d.querySelectorAll('[data-ke]'),function(b){
+    b.onclick=function(){d.querySelector('.'+b.dataset.ke).value=new Date().toTimeString().slice(0,5);simpanDraft();};
+  });
+  KOLOM.forEach(function(c){if(isi&&isi[c])d.querySelector('.'+c).value=isi[c];});
+  aturAwas();
+  d.querySelector('.hapus').onclick=function(){d.remove();simpanDraft();};
+  d.querySelector('.ambil').onclick=function(){
+    var b=this;b.textContent='⏳';
+    navigator.geolocation.getCurrentPosition(function(p){
+      d.querySelector('.tikor').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);
+      b.textContent='✅ Diambil';simpanDraft();
+    },function(e){alert(e.message);b.textContent='📍 Ambil Tikor';},{enableHighAccuracy:true,timeout:10000});
+  };
+  $('temuan').appendChild(d);
+}
+$('tambah').onclick=function(){buatTemuan();simpanDraft();};
+
+$('simpan').onclick=function(){
+  var p={kmlUrl:kmlUrl};
+  ['ttId','segment','tanggal','mulai','selesai','petugas','keterangan'].forEach(function(f){p[f]=$(f).value.trim();});
+  if(!p.ttId||!p.segment||!p.tanggal||!p.petugas){$('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, dan petugas.';return;}
+  var tombol=this;tombol.disabled=true;$('pesan').textContent='⏳ Menyimpan...';
+  Promise.all([].map.call(document.querySelectorAll('.t'),function(d){
+    var t=bacaTemuan(d);
+    return Promise.all(['foto','foto2'].map(function(c){
+      var f=d.querySelector('.'+c).files[0];
+      return f?kecilkan(f).then(function(x){t[c]=x;}):null;
+    })).then(function(){return t;});
+  })).then(function(list){p.temuan=list;return api('submitPatroli',p);})
+    .then(function(r){
+      $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram;
+      ['segment','mulai','selesai','keterangan'].forEach(function(f){$(f).value='';});
+      $('temuan').innerHTML='';$('kml').textContent='';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
+      try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
+    }).catch(function(e){$('pesan').textContent='❌ '+e.message;})
+    .then(function(){tombol.disabled=false;});
+};
+var KOLOM=['jenis','risiko','tikor','tindakan','status','awasMulai','awasSelesai','pelaksana','kontak','jarak','kondisi'];
+var UMUM=['ttId','segment','tanggal','mulai','selesai','petugas','keterangan'];
+function bacaTemuan(d){var t={};KOLOM.forEach(function(c){t[c]=d.querySelector('.'+c).value;});return t;}
+// draft: teks saja, foto tidak ikut tersimpan
+function simpanDraft(){
+  var s={temuan:[].map.call(document.querySelectorAll('.t'),bacaTemuan)};
+  UMUM.forEach(function(f){s[f]=$(f).value;});
+  try{localStorage.setItem('draft_patroli',JSON.stringify(s));}catch(e){}
+}
+document.addEventListener('input',simpanDraft);
+document.addEventListener('change',simpanDraft);
+$('hapusDraft').onclick=function(){
+  try{localStorage.removeItem('draft_patroli');}catch(e){}
+  location.reload();
+};
+var n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());
+$('tanggal').value=n.toISOString().slice(0,10);
+try{$('petugas').value=localStorage.getItem('petugas_patroli')||'';}catch(e){}
+try{
+  var dr=JSON.parse(localStorage.getItem('draft_patroli'));
+  if(dr){
+    UMUM.forEach(function(f){if(dr[f])$(f).value=dr[f];});
+    (dr.temuan||[]).forEach(buatTemuan);
+    if(dr.segment)$('segment').dispatchEvent(new Event('input',{bubbles:true}));
+  }
+}catch(e){}
+</script>
+</body>
+</html>
