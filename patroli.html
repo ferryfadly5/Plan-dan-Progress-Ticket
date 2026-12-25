@@ -24,17 +24,21 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 .custom-dropdown{position:relative;width:100%}
 .custom-dropdown input{cursor:text}
 .custom-options{
-  display:none;position:absolute;top:100%;left:0;right:0;z-index:999;
+  display:none;position:absolute;top:100%;left:0;right:0;z-index:9999;
   background:#fff;border:1px solid #dde2ea;border-radius:6px;
-  max-height:200px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,.15);
+  max-height:220px;overflow-y:auto;overscroll-behavior:contain;
+  box-shadow:0 4px 12px rgba(0,0,0,.15);
+  -webkit-overflow-scrolling:touch;
 }
 .custom-options.show{display:block}
 .custom-options div{
   padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px;
+  user-select:none;-webkit-user-select:none;
 }
 .custom-options div:hover,.custom-options div:active,.custom-options div:focus{
   background:#e8f0f8;color:#1F4E78;font-weight:bold;outline:none;
 }
+.field-label{display:block;font-weight:bold;font-size:12px;margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -54,32 +58,35 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     <label>Jam Selesai<input type="time" id="selesai"></label>
   </div>
 
-  <!-- ComboBox Petugas -->
-  <label>Nama Petugas *
+  <!-- ComboBox Petugas (TIDAK dibungkus label) -->
+  <div style="margin-bottom:10px">
+    <span class="field-label">Nama Petugas *</span>
     <div class="custom-dropdown">
       <input id="petugas" placeholder="Klik atau ketik nama petugas..." autocomplete="off"
              onclick="openDD('petugas')" oninput="openDD('petugas')" onblur="ddBlur('petugas')">
       <div id="petugasDropdown" class="custom-options"></div>
     </div>
-  </label>
+  </div>
 
   <!-- ComboBox Team -->
-  <label>Team *
+  <div style="margin-bottom:10px">
+    <span class="field-label">Team *</span>
     <div class="custom-dropdown">
       <input id="team" placeholder="Klik atau ketik team..." autocomplete="off"
              onclick="openDD('team')" oninput="openDD('team')" onblur="ddBlur('team')">
       <div id="teamDropdown" class="custom-options"></div>
     </div>
-  </label>
+  </div>
 
   <!-- ComboBox Area -->
-  <label>Area
+  <div style="margin-bottom:10px">
+    <span class="field-label">Area</span>
     <div class="custom-dropdown">
       <input id="area" placeholder="Klik atau ketik area..." autocomplete="off"
              onclick="openDD('area')" oninput="openDD('area')" onblur="ddBlur('area')">
       <div id="areaDropdown" class="custom-options"></div>
     </div>
-  </label>
+  </div>
 
   <label>Jenis Pekerjaan<input id="pekerjaan" value="Patroli"></label>
   <label>Foto Kegiatan Patroli, maks 5 (ada atau tidak ada temuan)<input type="file" id="fotoUmum" accept="image/*" multiple></label>
@@ -122,7 +129,6 @@ function popup(teks){var d=document.createElement('div');d.textContent=teks;retu
 function koordinat(t){var p=String(t).split(',').map(parseFloat);return p.length===2&&!p.some(isNaN)?p:null;}
 function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).join('');}
 
-// ===== COMBOBOX LOGIC =====
 function getList(id){
   if(id==='petugas') return DATA_PETUGAS;
   if(id==='team') return DATA_TEAM;
@@ -131,8 +137,8 @@ function getList(id){
   return [];
 }
 
+// ===== COMBOBOX DENGAN SCROLL AMAN =====
 function openDD(id){
-  // Tutup dropdown lain
   document.querySelectorAll('.custom-options').forEach(function(el){
     if(el.id!==id+'Dropdown') el.classList.remove('show');
   });
@@ -143,20 +149,18 @@ function openDD(id){
 
   var q = input.value.trim().toLowerCase();
   var list = getList(id);
-  var filtered = list.filter(function(x){
-    return !q || x.toLowerCase().indexOf(q)!==-1;
-  });
+  var filtered = list.filter(function(x){ return !q || x.toLowerCase().indexOf(q)!==-1; });
 
   dd.innerHTML = '';
   if(!list.length){
     var e1 = document.createElement('div');
-    e1.style.cssText = 'color:#999;font-style:italic';
-    e1.textContent = 'Belum ada data di sheet.';
+    e1.style.cssText='color:#999;font-style:italic;pointer-events:none';
+    e1.textContent='Belum ada data di sheet.';
     dd.appendChild(e1);
   } else if(!filtered.length){
     var e2 = document.createElement('div');
-    e2.style.cssText = 'color:#999;font-style:italic';
-    e2.textContent = 'Tidak ada yang cocok.';
+    e2.style.cssText='color:#999;font-style:italic;pointer-events:none';
+    e2.textContent='Tidak ada yang cocok.';
     dd.appendChild(e2);
   } else {
     filtered.forEach(function(val){
@@ -164,23 +168,21 @@ function openDD(id){
       div.setAttribute('role','option');
       div.tabIndex = 0;
       div.textContent = val;
+
       var pick = function(){
         input.value = val;
         dd.classList.remove('show');
         simpanDraft();
       };
+
+      // Gunakan mousedown + preventDefault agar input TIDAK blur saat scroll/klik item
       div.onmousedown = function(e){ e.preventDefault(); pick(); };
-      div.ontouchstart = function(e){ e.preventDefault(); pick(); };
+      div.onclick = function(e){ e.preventDefault(); pick(); };
       div.onkeydown = function(e){
-        if(e.key==='Enter' || e.key===' '){
-          e.preventDefault(); pick(); input.focus();
-        } else if(e.key==='ArrowDown' && div.nextSibling){
-          e.preventDefault(); div.nextSibling.focus();
-        } else if(e.key==='ArrowUp'){
-          e.preventDefault(); (div.previousSibling || input).focus();
-        } else if(e.key==='Escape'){
-          dd.classList.remove('show'); input.focus();
-        }
+        if(e.key==='Enter' || e.key===' '){ e.preventDefault(); pick(); input.focus(); }
+        else if(e.key==='ArrowDown' && div.nextSibling){ e.preventDefault(); div.nextSibling.focus(); }
+        else if(e.key==='ArrowUp'){ e.preventDefault(); (div.previousSibling || input).focus(); }
+        else if(e.key==='Escape'){ dd.classList.remove('show'); input.focus(); }
       };
       dd.appendChild(div);
     });
@@ -192,30 +194,26 @@ function ddBlur(id){
   setTimeout(function(){
     var dd = $(id+'Dropdown');
     if(dd) dd.classList.remove('show');
-  }, 200);
+  }, 250);
 }
 
-// Tutup semua dropdown saat klik di luar
 document.addEventListener('click', function(e){
   if(!e.target.closest('.custom-dropdown')){
     document.querySelectorAll('.custom-options').forEach(function(el){ el.classList.remove('show'); });
   }
 });
 
-// ===== LOAD DATA DARI SHEET =====
 api('getInitData').then(function(d){
   DATA_PETUGAS = d.pics || [];
   if(d.teamList && d.teamList.length) DATA_TEAM = d.teamList;
   if(d.areaList && d.areaList.length) DATA_AREA = d.areaList;
   if(d.jenisList && d.jenisList.length) DATA_JENIS = d.jenisList;
 
-  // Pilih otomatis petugas dari localStorage kalau ada
   try{
     var saved = localStorage.getItem('petugas_patroli');
     if(saved && DATA_PETUGAS.indexOf(saved)!==-1) $('petugas').value = saved;
   }catch(e){}
 
-  // Restore draft setelah data siap
   try{
     var dr = JSON.parse(localStorage.getItem('draft_patroli'));
     if(dr){
@@ -229,7 +227,6 @@ api('getInitData').then(function(d){
   console.error('Gagal muat data awal:', e);
 });
 
-// ===== SEGMENT -> KMZ =====
 $('segment').addEventListener('input',function(e){
   if(e.isTrusted)noPatroli='';
   clearTimeout(timer);kmlUrl='';jalur.clearLayers();
@@ -283,19 +280,18 @@ function kecilkan(file){
   });
 }
 
-// ===== TEMUAN =====
 function buatTemuan(isi){
   var d=document.createElement('div');d.className='kartu t';
 
-  // ComboBox Jenis Temuan di dalam kartu temuan
   var idJenis = 'jenis_' + Math.random().toString(36).slice(2,8);
   d.innerHTML =
-    '<label>Jenis Temuan' +
+    '<div style="margin-bottom:10px">' +
+      '<span class="field-label">Jenis Temuan</span>' +
       '<div class="custom-dropdown">' +
         '<input class="jenis" id="'+idJenis+'" placeholder="Klik atau ketik jenis temuan..." autocomplete="off">' +
         '<div class="custom-options" id="'+idJenis+'Dropdown"></div>' +
       '</div>' +
-    '</label>'+
+    '</div>'+
     '<label>No TT PMI (boleh diisi belakangan)<input class="pmi"></label>'+
     '<label>Tingkat Risiko<select class="risiko">'+opsi(['Rendah','Sedang','Tinggi'])+'</select></label>'+
     '<div class="dua"><label>Tikor<input class="tikor" placeholder="Lat, Long"></label><label><button type="button" class="ambil">📍 Ambil Tikor</button></label></div>'+
@@ -313,37 +309,37 @@ function buatTemuan(isi){
     '<label>Foto Sesudah<input type="file" class="foto2" accept="image/*"></label>'+
     '<button type="button" class="hapus">✕ Hapus Temuan</button>';
 
-  // Pasang ComboBox untuk Jenis Temuan
   var jenisInput = d.querySelector('.jenis');
   var jenisDD = d.querySelector('#'+idJenis+'Dropdown');
-  jenisInput.addEventListener('click', function(){ openJenisDD(jenisInput, jenisDD); });
-  jenisInput.addEventListener('input', function(){ openJenisDD(jenisInput, jenisDD); });
-  jenisInput.addEventListener('blur', function(){ setTimeout(function(){ jenisDD.classList.remove('show'); }, 200); });
 
-  function openJenisDD(inp, dd){
+  function openJenisDD(){
     document.querySelectorAll('.custom-options').forEach(function(el){
-      if(el!==dd) el.classList.remove('show');
+      if(el!==jenisDD) el.classList.remove('show');
     });
-    var q = inp.value.trim().toLowerCase();
+    var q = jenisInput.value.trim().toLowerCase();
     var list = DATA_JENIS.filter(function(x){ return !q || x.toLowerCase().indexOf(q)!==-1; });
-    dd.innerHTML = '';
+    jenisDD.innerHTML = '';
     if(!list.length){
       var e = document.createElement('div');
-      e.style.cssText = 'color:#999;font-style:italic';
-      e.textContent = 'Tidak ada yang cocok.';
-      dd.appendChild(e);
+      e.style.cssText='color:#999;font-style:italic;pointer-events:none';
+      e.textContent='Tidak ada yang cocok.';
+      jenisDD.appendChild(e);
     } else {
       list.forEach(function(val){
         var div = document.createElement('div');
         div.textContent = val;
-        var pick = function(){ inp.value = val; dd.classList.remove('show'); simpanDraft(); };
+        var pick = function(){ jenisInput.value = val; jenisDD.classList.remove('show'); simpanDraft(); };
         div.onmousedown = function(e){ e.preventDefault(); pick(); };
-        div.ontouchstart = function(e){ e.preventDefault(); pick(); };
-        dd.appendChild(div);
+        div.onclick = function(e){ e.preventDefault(); pick(); };
+        jenisDD.appendChild(div);
       });
     }
-    dd.classList.add('show');
+    jenisDD.classList.add('show');
   }
+
+  jenisInput.addEventListener('click', openJenisDD);
+  jenisInput.addEventListener('input', openJenisDD);
+  jenisInput.addEventListener('blur', function(){ setTimeout(function(){ jenisDD.classList.remove('show'); }, 250); });
 
   function aturAwas(){
     d.querySelector('.awas').style.display=/Galian|pohon/i.test(jenisInput.value)?'block':'none';
