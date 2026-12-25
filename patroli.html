@@ -42,7 +42,7 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
   <label>Area<input id="area"></label>
   <label>Location<input id="lokasi"></label>
   <label>Jenis Pekerjaan<input id="pekerjaan" value="Patroli"></label>
-  <label>Foto Kegiatan Patroli (ada atau tidak ada temuan)<input type="file" id="fotoUmum" accept="image/*" multiple></label>
+  <label>Foto Kegiatan Patroli, maks 5 (ada atau tidak ada temuan)<input type="file" id="fotoUmum" accept="image/*" multiple></label>
   <label>Keterangan<textarea id="keterangan"></textarea></label>
 </div>
 <div id="temuan"></div>
@@ -178,7 +178,7 @@ function kirim(sebagian,tombol){
     })).then(function(){return t;});
   })).then(function(list){
     p.temuan=list;
-    return Promise.all([].slice.call($('fotoUmum').files,0,4).map(kecilkan));
+    return Promise.all([].slice.call($('fotoUmum').files,0,5).map(kecilkan));
   }).then(function(f){p.fotoUmum=f;return api('submitPatroli',p);})
     .then(function(r){
       $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram;
