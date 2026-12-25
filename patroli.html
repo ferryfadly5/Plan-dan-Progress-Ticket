@@ -58,7 +58,6 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     <label>Jam Selesai<input type="time" id="selesai"></label>
   </div>
 
-  <!-- ComboBox Petugas (TIDAK dibungkus label) -->
   <div style="margin-bottom:10px">
     <span class="field-label">Nama Petugas *</span>
     <div class="custom-dropdown">
@@ -68,7 +67,6 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     </div>
   </div>
 
-  <!-- ComboBox Team -->
   <div style="margin-bottom:10px">
     <span class="field-label">Team *</span>
     <div class="custom-dropdown">
@@ -78,7 +76,6 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     </div>
   </div>
 
-  <!-- ComboBox Area -->
   <div style="margin-bottom:10px">
     <span class="field-label">Area</span>
     <div class="custom-dropdown">
@@ -137,7 +134,6 @@ function getList(id){
   return [];
 }
 
-// ===== COMBOBOX DENGAN SCROLL AMAN =====
 function openDD(id){
   document.querySelectorAll('.custom-options').forEach(function(el){
     if(el.id!==id+'Dropdown') el.classList.remove('show');
@@ -175,7 +171,6 @@ function openDD(id){
         simpanDraft();
       };
 
-      // Gunakan mousedown + preventDefault agar input TIDAK blur saat scroll/klik item
       div.onmousedown = function(e){ e.preventDefault(); pick(); };
       div.onclick = function(e){ e.preventDefault(); pick(); };
       div.onkeydown = function(e){
@@ -280,6 +275,7 @@ function kecilkan(file){
   });
 }
 
+// ===== TEMUAN + PENGAWASAN =====
 function buatTemuan(isi){
   var d=document.createElement('div');d.className='kartu t';
 
@@ -311,6 +307,14 @@ function buatTemuan(isi){
 
   var jenisInput = d.querySelector('.jenis');
   var jenisDD = d.querySelector('#'+idJenis+'Dropdown');
+  var awasBox = d.querySelector('.awas');
+
+  // PERBAIKAN: fungsi aturAwas didefinisikan di awal agar bisa dipanggil dari mana saja
+  function aturAwas(){
+    var v = String(jenisInput.value || '').toLowerCase();
+    var show = (v.indexOf('galian') !== -1) || (v.indexOf('pohon') !== -1);
+    awasBox.style.display = show ? 'block' : 'none';
+  }
 
   function openJenisDD(){
     document.querySelectorAll('.custom-options').forEach(function(el){
@@ -328,7 +332,12 @@ function buatTemuan(isi){
       list.forEach(function(val){
         var div = document.createElement('div');
         div.textContent = val;
-        var pick = function(){ jenisInput.value = val; jenisDD.classList.remove('show'); simpanDraft(); };
+        var pick = function(){
+          jenisInput.value = val;
+          jenisDD.classList.remove('show');
+          aturAwas();         // <-- PENTING: panggil aturAwas saat item dipilih
+          simpanDraft();
+        };
         div.onmousedown = function(e){ e.preventDefault(); pick(); };
         div.onclick = function(e){ e.preventDefault(); pick(); };
         jenisDD.appendChild(div);
@@ -338,13 +347,14 @@ function buatTemuan(isi){
   }
 
   jenisInput.addEventListener('click', openJenisDD);
-  jenisInput.addEventListener('input', openJenisDD);
-  jenisInput.addEventListener('blur', function(){ setTimeout(function(){ jenisDD.classList.remove('show'); }, 250); });
-
-  function aturAwas(){
-    d.querySelector('.awas').style.display=/Galian|pohon/i.test(jenisInput.value)?'block':'none';
-  }
-  jenisInput.addEventListener('change', aturAwas);
+  jenisInput.addEventListener('input', function(){
+    openJenisDD();
+    aturAwas();              // <-- PENTING: saat ketik manual juga cek
+  });
+  jenisInput.addEventListener('change', aturAwas); // <-- cadangan
+  jenisInput.addEventListener('blur', function(){
+    setTimeout(function(){ jenisDD.classList.remove('show'); }, 250);
+  });
 
   [].forEach.call(d.querySelectorAll('[data-ke]'),function(b){
     b.onclick=function(){
@@ -353,10 +363,11 @@ function buatTemuan(isi){
     };
   });
 
+  // Isi nilai restore (draft) lalu panggil aturAwas
   KOLOM.forEach(function(c){
     if(isi && isi[c] && d.querySelector('.'+c)) d.querySelector('.'+c).value = isi[c];
   });
-  aturAwas();
+  aturAwas();                // <-- PENTING: panggil saat restore draft
 
   d.querySelector('.hapus').onclick=function(){d.remove();simpanDraft();};
   d.querySelector('.ambil').onclick=function(){
