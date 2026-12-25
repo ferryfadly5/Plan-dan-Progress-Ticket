@@ -37,7 +37,12 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     <label>Jam Mulai<input type="time" id="mulai"></label>
     <label>Jam Selesai<input type="time" id="selesai"></label>
   </div>
-  <label>Petugas Patroli *<input id="petugas"></label>
+  <label>Nama Petugas *<input id="petugas"></label>
+  <label>Team *<input id="team"></label>
+  <label>Area<input id="area"></label>
+  <label>Location<input id="lokasi"></label>
+  <label>Jenis Pekerjaan<input id="pekerjaan" value="Patroli"></label>
+  <label>Foto Kegiatan Patroli (ada atau tidak ada temuan)<input type="file" id="fotoUmum" accept="image/*" multiple></label>
   <label>Keterangan<textarea id="keterangan"></textarea></label>
 </div>
 <div id="temuan"></div>
@@ -51,7 +56,7 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 <script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
 <script>
 var GAS_URL='https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88y8E6G9_bjET4YACK5OuSIDDRw9zEoAVmYfhHw2wTrg/exec';
-var JENIS=['Kabel ngondoy','Kabel terjamah tangan','Galian / proyek','Tiang miring / rusak','Perintisan / dahan pohon','JB Terjatuh','Acc rusak / Lepas','Speran berantakan','Lainnya'];
+var JENIS=['Kabel kendur','Kabel rendah','Galian / proyek','Tiang miring / rusak','Perintisan / dahan pohon','JB rusak / terbuka','Potensi vandalisme','Lainnya'];
 var WARNA={Tinggi:'#c0392b',Sedang:'#e67e22',Rendah:'#f1c40f'};
 function $(id){return document.getElementById(id);}
 function api(action,data){
@@ -112,6 +117,7 @@ function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).joi
 function buatTemuan(isi){
   var d=document.createElement('div');d.className='kartu t';
   d.innerHTML='<label>Jenis Temuan<select class="jenis">'+opsi(JENIS)+'</select></label>'+
+    '<label>No TT PMI (boleh diisi belakangan)<input class="pmi"></label>'+
     '<label>Tingkat Risiko<select class="risiko">'+opsi(['Rendah','Sedang','Tinggi'])+'</select></label>'+
     '<div class="dua"><label>Tikor<input class="tikor" placeholder="Lat, Long"></label><label><button type="button" class="ambil">📍 Ambil Tikor</button></label></div>'+
     '<label>Tindakan / Rekomendasi<textarea class="tindakan"></textarea></label>'+
@@ -124,6 +130,7 @@ function buatTemuan(isi){
       '<label>Jarak ke Kabel (meter)<input type="number" min="0" step="0.1" class="jarak"></label>'+
       '<label>Kondisi Kabel Setelah Selesai<select class="kondisi">'+opsi(['','Aman','Terdampak','Belum selesai, kunjungi lagi'])+'</select></label></div>'+
     '<label>Foto Sebelum<input type="file" class="foto" accept="image/*"></label>'+
+    '<label>Foto On Progress<input type="file" class="fotoP" accept="image/*"></label>'+
     '<label>Foto Sesudah<input type="file" class="foto2" accept="image/*"></label>'+
     '<button type="button" class="hapus">✕ Hapus Temuan</button>';
   var jenis=d.querySelector('.jenis');
@@ -148,26 +155,29 @@ $('tambah').onclick=function(){buatTemuan();simpanDraft();};
 
 $('simpan').onclick=function(){
   var p={kmlUrl:kmlUrl};
-  ['ttId','segment','tanggal','mulai','selesai','petugas','keterangan'].forEach(function(f){p[f]=$(f).value.trim();});
-  if(!p.ttId||!p.segment||!p.tanggal||!p.petugas){$('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, dan petugas.';return;}
+  UMUM.forEach(function(f){p[f]=$(f).value.trim();});
+  if(!p.ttId||!p.segment||!p.tanggal||!p.petugas||!p.team){$('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, nama, dan team.';return;}
   var tombol=this;tombol.disabled=true;$('pesan').textContent='⏳ Menyimpan...';
   Promise.all([].map.call(document.querySelectorAll('.t'),function(d){
     var t=bacaTemuan(d);
-    return Promise.all(['foto','foto2'].map(function(c){
+    return Promise.all(['foto','fotoP','foto2'].map(function(c){
       var f=d.querySelector('.'+c).files[0];
       return f?kecilkan(f).then(function(x){t[c]=x;}):null;
     })).then(function(){return t;});
-  })).then(function(list){p.temuan=list;return api('submitPatroli',p);})
+  })).then(function(list){
+    p.temuan=list;
+    return Promise.all([].slice.call($('fotoUmum').files,0,4).map(kecilkan));
+  }).then(function(f){p.fotoUmum=f;return api('submitPatroli',p);})
     .then(function(r){
       $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram;
-      ['segment','mulai','selesai','keterangan'].forEach(function(f){$(f).value='';});
+      ['segment','mulai','selesai','keterangan','lokasi','fotoUmum'].forEach(function(f){$(f).value='';});
       $('temuan').innerHTML='';$('kml').textContent='';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
       try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
     }).catch(function(e){$('pesan').textContent='❌ '+e.message;})
     .then(function(){tombol.disabled=false;});
 };
-var KOLOM=['jenis','risiko','tikor','tindakan','status','awasMulai','awasSelesai','pelaksana','kontak','jarak','kondisi'];
-var UMUM=['ttId','segment','tanggal','mulai','selesai','petugas','keterangan'];
+var KOLOM=['pmi','jenis','risiko','tikor','tindakan','status','awasMulai','awasSelesai','pelaksana','kontak','jarak','kondisi'];
+var UMUM=['ttId','segment','tanggal','mulai','selesai','petugas','team','area','lokasi','pekerjaan','keterangan'];
 function bacaTemuan(d){var t={};KOLOM.forEach(function(c){t[c]=d.querySelector('.'+c).value;});return t;}
 // draft: teks saja, foto tidak ikut tersimpan
 function simpanDraft(){
