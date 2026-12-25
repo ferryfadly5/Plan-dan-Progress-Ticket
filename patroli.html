@@ -106,11 +106,20 @@ map.on('locationerror',function(e){alert('Lokasi gagal: '+e.message);});
 $('posisi').onclick=function(){map.locate({enableHighAccuracy:true});};
 
 function kecilkan(file){
-  return createImageBitmap(file).then(function(img){
-    var r=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');
-    c.width=img.width*r;c.height=img.height*r;
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    return{data:c.toDataURL('image/jpeg',0.8).split(',')[1],mime:'image/jpeg'};
+  return new Promise(function(ok,gagal){
+    var img=new Image(),url=URL.createObjectURL(file);
+    img.onload=function(){
+      var r=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=img.width*r;c.height=img.height*r;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      ok({data:c.toDataURL('image/jpeg',0.8).split(',')[1],mime:'image/jpeg'});
+    };
+    img.onerror=function(){
+      URL.revokeObjectURL(url);
+      gagal(new Error('Foto "'+file.name+'" tidak bisa dibaca. Pilih ulang dari galeri atau ambil foto baru.'));
+    };
+    img.src=url;
   });
 }
 function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).join('');}
