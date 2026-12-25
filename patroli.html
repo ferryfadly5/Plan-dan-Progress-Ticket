@@ -146,6 +146,8 @@ function buatTemuan(isi){
     '<label>Foto On Progress<input type="file" class="fotoP" accept="image/*"></label>'+
     '<label>Foto Sesudah<input type="file" class="foto2" accept="image/*"></label>'+
     '<button type="button" class="hapus">✕ Hapus Temuan</button>';
+  var team=d.querySelector('.team');
+  var area=d.querySelector('.area');
   var jenis=d.querySelector('.jenis');
   function aturAwas(){d.querySelector('.awas').style.display=/Galian|pohon/.test(jenis.value)?'block':'none';}
   jenis.onchange=aturAwas;
