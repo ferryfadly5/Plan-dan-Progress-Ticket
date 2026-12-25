@@ -48,7 +48,8 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 <div id="temuan"></div>
 <button id="tambah">+ Tambah Temuan</button>
 <p style="font-size:12px">Jika tidak ada temuan, langsung simpan. Laporan dicatat sebagai Aman.</p>
-<button class="utama" id="simpan">Simpan Patroli</button>
+<button id="sebagian" style="width:100%;margin-bottom:8px">💾 Simpan Temuan, Lanjut Patroli</button>
+<button class="utama" id="simpan">Selesai &amp; Simpan Patroli</button>
 <div id="pesan"></div>
 <button id="hapusDraft" style="margin-top:8px">Kosongkan Form</button>
 </main>
@@ -66,12 +67,13 @@ function api(action,data){
 }
 var map=L.map('peta').setView([3.65,98.67],11);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
-var jalur=L.featureGroup().addTo(map),saya,kmlUrl='',timer,urut=0;
+var jalur=L.featureGroup().addTo(map),saya,kmlUrl='',timer,urut=0,noPatroli='';
 
 function popup(teks){var d=document.createElement('div');d.textContent=teks;return d;}
 function koordinat(t){var p=String(t).split(',').map(parseFloat);return p.length===2&&!p.some(isNaN)?p:null;}
 
-$('segment').addEventListener('input',function(){
+$('segment').addEventListener('input',function(e){
+  if(e.isTrusted)noPatroli=''; // segment diganti = patroli baru
   clearTimeout(timer);kmlUrl='';jalur.clearLayers();
   var s=this.value.trim(),no=++urut;
   if(s.length<3){$('kml').textContent='';return;}
@@ -162,11 +164,12 @@ function buatTemuan(isi){
 }
 $('tambah').onclick=function(){buatTemuan();simpanDraft();};
 
-$('simpan').onclick=function(){
-  var p={kmlUrl:kmlUrl};
+function kirim(sebagian,tombol){
+  if(sebagian&&!document.querySelector('.t')){$('pesan').textContent='❌ Tambahkan temuan dulu.';return;}
+  var p={kmlUrl:kmlUrl,no:noPatroli,lanjutan:!!noPatroli};
   UMUM.forEach(function(f){p[f]=$(f).value.trim();});
   if(!p.ttId||!p.segment||!p.tanggal||!p.petugas||!p.team){$('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, nama, dan team.';return;}
-  var tombol=this;tombol.disabled=true;$('pesan').textContent='⏳ Menyimpan...';
+  tombol.disabled=true;$('pesan').textContent='⏳ Menyimpan...';
   Promise.all([].map.call(document.querySelectorAll('.t'),function(d){
     var t=bacaTemuan(d);
     return Promise.all(['foto','fotoP','foto2'].map(function(c){
@@ -179,18 +182,26 @@ $('simpan').onclick=function(){
   }).then(function(f){p.fotoUmum=f;return api('submitPatroli',p);})
     .then(function(r){
       $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram;
+      try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
+      if(sebagian){ // data patroli tetap, hanya temuan & foto yang dikosongkan
+        noPatroli=r.no;$('temuan').innerHTML='';$('fotoUmum').value='';simpanDraft();
+        $('pesan').textContent+=' — silakan lanjut patroli.';return;
+      }
+      noPatroli='';
       ['segment','mulai','selesai','keterangan','lokasi','fotoUmum'].forEach(function(f){$(f).value='';});
       $('temuan').innerHTML='';$('kml').textContent='';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
       try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
     }).catch(function(e){$('pesan').textContent='❌ '+e.message;})
     .then(function(){tombol.disabled=false;});
-};
+}
+$('simpan').onclick=function(){kirim(false,this);};
+$('sebagian').onclick=function(){kirim(true,this);};
 var KOLOM=['pmi','jenis','risiko','tikor','tindakan','status','awasMulai','awasSelesai','pelaksana','kontak','jarak','kondisi'];
 var UMUM=['ttId','segment','tanggal','mulai','selesai','petugas','team','area','lokasi','pekerjaan','keterangan'];
 function bacaTemuan(d){var t={};KOLOM.forEach(function(c){t[c]=d.querySelector('.'+c).value;});return t;}
 // draft: teks saja, foto tidak ikut tersimpan
 function simpanDraft(){
-  var s={temuan:[].map.call(document.querySelectorAll('.t'),bacaTemuan)};
+  var s={no:noPatroli,temuan:[].map.call(document.querySelectorAll('.t'),bacaTemuan)};
   UMUM.forEach(function(f){s[f]=$(f).value;});
   try{localStorage.setItem('draft_patroli',JSON.stringify(s));}catch(e){}
 }
@@ -206,6 +217,7 @@ try{$('petugas').value=localStorage.getItem('petugas_patroli')||'';}catch(e){}
 try{
   var dr=JSON.parse(localStorage.getItem('draft_patroli'));
   if(dr){
+    noPatroli=dr.no||'';
     UMUM.forEach(function(f){if(dr[f])$(f).value=dr[f];});
     (dr.temuan||[]).forEach(buatTemuan);
     if(dr.segment)$('segment').dispatchEvent(new Event('input',{bubbles:true}));
