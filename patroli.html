@@ -38,8 +38,9 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     <label>Jam Selesai<input type="time" id="selesai"></label>
   </div>
   <label>Nama Petugas *<input id="petugas"></label>
-  <label>Team *<input id="team"></label>
-  <label>Area<input id="area"></label>
+  <!-- PERBAIKAN: dari input menjadi select -->
+  <label>Team *<select id="team"></select></label>
+  <label>Area<select id="area"></select></label>
   <label>Location<input id="lokasi"></label>
   <label>Jenis Pekerjaan<input id="pekerjaan" value="Patroli"></label>
   <label>Foto Kegiatan Patroli, maks 5 (ada atau tidak ada temuan)<input type="file" id="fotoUmum" accept="image/*" multiple></label>
@@ -74,8 +75,12 @@ var jalur=L.featureGroup().addTo(map),saya,kmlUrl='',timer,urut=0,noPatroli='';
 function popup(teks){var d=document.createElement('div');d.textContent=teks;return d;}
 function koordinat(t){var p=String(t).split(',').map(parseFloat);return p.length===2&&!p.some(isNaN)?p:null;}
 
+// PERBAIKAN: isi dropdown Team & Area saat halaman siap
+$('team').innerHTML = opsi(TEAM);
+$('area').innerHTML = opsi(AREA);
+
 $('segment').addEventListener('input',function(e){
-  if(e.isTrusted)noPatroli=''; // segment diganti = patroli baru
+  if(e.isTrusted)noPatroli='';
   clearTimeout(timer);kmlUrl='';jalur.clearLayers();
   var s=this.value.trim(),no=++urut;
   if(s.length<3){$('kml').textContent='';return;}
@@ -127,6 +132,7 @@ function kecilkan(file){
   });
 }
 function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).join('');}
+
 function buatTemuan(isi){
   var d=document.createElement('div');d.className='kartu t';
   d.innerHTML='<label>Jenis Temuan<select class="jenis">'+opsi(JENIS)+'</select></label>'+
@@ -146,8 +152,6 @@ function buatTemuan(isi){
     '<label>Foto On Progress<input type="file" class="fotoP" accept="image/*"></label>'+
     '<label>Foto Sesudah<input type="file" class="foto2" accept="image/*"></label>'+
     '<button type="button" class="hapus">✕ Hapus Temuan</button>';
-  var team=d.querySelector('.team');
-  var area=d.querySelector('.area');
   var jenis=d.querySelector('.jenis');
   function aturAwas(){d.querySelector('.awas').style.display=/Galian|pohon/.test(jenis.value)?'block':'none';}
   jenis.onchange=aturAwas;
@@ -187,7 +191,7 @@ function kirim(sebagian,tombol){
     .then(function(r){
       $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram;
       try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
-      if(sebagian){ // data patroli tetap, hanya temuan & foto yang dikosongkan
+      if(sebagian){
         noPatroli=r.no;$('temuan').innerHTML='';$('fotoUmum').value='';simpanDraft();
         $('pesan').textContent+=' — silakan lanjut patroli.';return;
       }
@@ -203,7 +207,6 @@ $('sebagian').onclick=function(){kirim(true,this);};
 var KOLOM=['pmi','jenis','risiko','tikor','tindakan','status','awasMulai','awasSelesai','pelaksana','kontak','jarak','kondisi'];
 var UMUM=['ttId','segment','tanggal','mulai','selesai','petugas','team','area','lokasi','pekerjaan','keterangan'];
 function bacaTemuan(d){var t={};KOLOM.forEach(function(c){t[c]=d.querySelector('.'+c).value;});return t;}
-// draft: teks saja, foto tidak ikut tersimpan
 function simpanDraft(){
   var s={no:noPatroli,temuan:[].map.call(document.querySelectorAll('.t'),bacaTemuan)};
   UMUM.forEach(function(f){s[f]=$(f).value;});
