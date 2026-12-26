@@ -31,6 +31,10 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 .custom-options div{padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px;user-select:none;-webkit-user-select:none}
 .custom-options div:hover,.custom-options div:active,.custom-options div:focus{background:#e8f0f8;color:#1F4E78;font-weight:bold;outline:none}
 .field-label{display:block;font-weight:bold;font-size:12px;margin-bottom:4px}
+.daftar-tl{border:1px solid #f3c1bb;background:#fdecea;border-radius:8px;padding:10px;margin-bottom:10px}
+.daftar-tl b{color:#c0392b}
+.daftar-tl .item{border-top:1px solid #f3c1bb;padding:8px 0;font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.daftar-tl .item button{background:#c0392b;color:#fff;padding:6px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -43,6 +47,9 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
   <div id="peta"></div>
   <button id="posisi">📍 Posisi Saya</button>
 </div>
+
+<div id="daftarTL" class="daftar-tl" style="display:none"></div>
+
 <div class="kartu">
   <label>Tanggal *<input type="date" id="tanggal"></label>
   <div class="dua">
@@ -84,7 +91,8 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 <button id="tambah">+ Tambah Temuan</button>
 <p style="font-size:12px">
   Jika tidak ada temuan, cukup upload maks 5 foto kegiatan lalu klik <b>Selesai &amp; Simpan Patroli</b>.<br>
-  Jika ada temuan, klik <b>+ Tambah Temuan</b> (tiap temuan punya 3 foto: Sebelum, On Progress, Sesudah).
+  Jika ada temuan, klik <b>+ Tambah Temuan</b> (tiap temuan punya 3 foto: Sebelum, On Progress, Sesudah).<br>
+  Untuk <b>Tindak Lanjut</b>: isi Segment, lalu klik tombol <b>Tindak Lanjut</b> pada daftar temuan belum selesai — No TT PMR tidak wajib.
 </p>
 <button id="sebagian" style="width:100%;margin-bottom:8px">💾 Simpan Temuan, Lanjut Patroli</button>
 <button class="utama" id="simpan">Selesai &amp; Simpan Patroli</button>
@@ -106,7 +114,7 @@ var DATA_AREA=DEFAULT_AREA.slice();
 var DATA_JENIS=DEFAULT_JENIS.slice();
 var WARNA={Tinggi:'#c0392b',Sedang:'#e67e22',Rendah:'#f1c40f'};
 
-var MAX_FOTO_UMUM = 5; // maksimal 5 foto kegiatan patroli
+var MAX_FOTO_UMUM = 5;
 
 function $(id){return document.getElementById(id);}
 function api(action,data){
@@ -215,7 +223,7 @@ $('segment').addEventListener('input',function(e){
   if(e.isTrusted)noPatroli='';
   clearTimeout(timer);kmlUrl='';jalur.clearLayers();
   var s=this.value.trim(),no=++urut;
-  if(s.length<3){$('kml').textContent='';return;}
+  if(s.length<3){$('kml').textContent='';$('daftarTL').style.display='none';return;}
   timer=setTimeout(function(){
     $('kml').textContent='⏳ Mencari KMZ...';
     api('getTicketKml',{subject:s}).then(function(d){
@@ -227,9 +235,10 @@ $('segment').addEventListener('input',function(e){
         onEachFeature:function(f,l){l.bindPopup(popup(f.properties.name||d.name));}
       }).addTo(jalur);
       if(jalur.getBounds().isValid())map.fitBounds(jalur.getBounds());
-      return api('getPatroli',{url:kmlUrl}).then(function(list){
+      api('getTemuanBelumSelesai',{url:kmlUrl}).then(function(list){
         if(no!==urut)return;
-        list.forEach(function(x){
+        renderDaftarTL(list);
+        (list||[]).forEach(function(x){
           var p=koordinat(x.tikor);
           if(p)L.circleMarker(p,{radius:8,color:'#fff',fillColor:WARNA[x.risiko]||'#1e8e4e',fillOpacity:1})
             .bindPopup(popup(x.tanggal+' | '+x.jenis+' | '+x.risiko+' | '+x.status)).addTo(jalur);
@@ -238,6 +247,55 @@ $('segment').addEventListener('input',function(e){
     }).catch(function(e){if(no===urut)$('kml').textContent='❌ '+e.message;});
   },700);
 });
+
+function renderDaftarTL(list){
+  var box = $('daftarTL');
+  if(!list || !list.length){ box.style.display='none'; box.innerHTML=''; return; }
+  var html = '<b>⚠️ Temuan Belum Selesai di Segment Ini ('+list.length+')</b>';
+  list.forEach(function(t, idx){
+    html += '<div class="item">' +
+      '<div><b>' + escapeHtml(t.jenis) + '</b> (' + t.risiko + ') — ' + t.tanggal +
+      '<br><span style="font-size:11px">No Patroli: ' + t.noPatroli + ' | Status: ' + t.status + '</span></div>' +
+      '<button onclick="tindakLanjut(' + idx + ')">Tindak Lanjut</button>' +
+    '</div>';
+  });
+  box.innerHTML = html;
+  box.style.display = 'block';
+  box._list = list;
+}
+
+function tindakLanjut(idx){
+  var list = $('daftarTL')._list || [];
+  var t = list[idx];
+  if(!t) return;
+  buatTemuan({
+    pmi: t.pmi,
+    jenis: t.jenis,
+    risiko: t.risiko,
+    tikor: t.tikor,
+    tindakan: t.tindakan,
+    status: 'Selesai',
+    awasMulai: t.awasMulai,
+    awasSelesai: t.awasSelesai,
+    pelaksana: t.pelaksana,
+    kontak: t.kontak,
+    jarak: t.jarak,
+    kondisi: t.kondisi,
+    _idTemuan: t.idTemuan,
+    _catatanTL: t.noPatroli
+  });
+  toast('✅ Form tindak lanjut diisi dari temuan ' + t.noPatroli);
+  $('temuan').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function toast(msg){
+  var el = document.createElement('div');
+  el.textContent = msg;
+  el.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1c2430;color:#fff;padding:10px 18px;border-radius:24px;font-size:13px;z-index:9999';
+  document.body.appendChild(el);
+  setTimeout(function(){ el.remove(); }, 3000);
+}
 
 map.on('locationfound',function(e){
   if(!saya)saya=L.circleMarker(e.latlng,{radius:8,color:'#fff',fillColor:'#1a73e8',fillOpacity:1}).addTo(map);
@@ -291,7 +349,16 @@ function buatTemuan(isi){
     '<label>Foto Sebelum<input type="file" class="foto" accept="image/*"></label>'+
     '<label>Foto On Progress<input type="file" class="fotoP" accept="image/*"></label>'+
     '<label>Foto Sesudah<input type="file" class="foto2" accept="image/*"></label>'+
+    (isi && isi._idTemuan ? '<div style="background:#e6f5ec;padding:8px;border-radius:6px;font-size:12px;color:#1e8e4e"><b>🔄 Tindak Lanjut</b> dari '+(isi._catatanTL||'patroli sebelumnya')+' (ID: '+isi._idTemuan+')</div>' : '') +
     '<button type="button" class="hapus">✕ Hapus Temuan</button>';
+
+  if(isi && isi._idTemuan){
+    var hid = document.createElement('input');
+    hid.type = 'hidden';
+    hid.className = 'idTemuan';
+    hid.value = isi._idTemuan;
+    d.appendChild(hid);
+  }
 
   var jenisInput = d.querySelector('.jenis');
   var jenisDD = d.querySelector('#'+idJenis+'Dropdown');
@@ -346,7 +413,7 @@ function buatTemuan(isi){
   });
 
   KOLOM.forEach(function(c){
-    if(isi && isi[c] && d.querySelector('.'+c)) d.querySelector('.'+c).value = isi[c];
+    if(isi && isi[c] !== undefined && d.querySelector('.'+c)) d.querySelector('.'+c).value = isi[c];
   });
   aturAwas();
 
@@ -366,19 +433,29 @@ function kirim(sebagian,tombol){
   if(sebagian&&!document.querySelector('.t')){$('pesan').textContent='❌ Tambahkan temuan dulu.';return;}
   var p={kmlUrl:kmlUrl,no:noPatroli,lanjutan:!!noPatroli};
   UMUM.forEach(function(f){p[f]=$(f).value.trim();});
-  if(!p.ttId||!p.segment||!p.tanggal||!p.petugas||!p.team){
-    $('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, nama, dan team.';return;
+
+  var adaTL = document.querySelector('.idTemuan');
+  if (adaTL) {
+    if(!p.segment||!p.tanggal||!p.petugas||!p.team){
+      $('pesan').textContent='❌ Isi segment, tanggal, nama petugas, dan team.';return;
+    }
+  } else {
+    if(!p.ttId||!p.segment||!p.tanggal||!p.petugas||!p.team){
+      $('pesan').textContent='❌ Isi No TT PMR, segment, tanggal, nama, dan team.';return;
+    }
   }
+
   tombol.disabled=true;$('pesan').textContent='⏳ Menyimpan...';
   Promise.all([].map.call(document.querySelectorAll('.t'),function(d){
     var t=bacaTemuan(d);
+    var hid = d.querySelector('.idTemuan');
+    if(hid && hid.value) t.idTemuan = hid.value;
     return Promise.all(['foto','fotoP','foto2'].map(function(c){
       var f=d.querySelector('.'+c).files[0];
       return f?kecilkan(f).then(function(x){t[c]=x;}):null;
     })).then(function(){return t;});
   })).then(function(list){
     p.temuan=list;
-    // FOTO UMUM: maksimal 5
     return Promise.all([].slice.call($('fotoUmum').files,0,MAX_FOTO_UMUM).map(kecilkan));
   }).then(function(f){p.fotoUmum=f;return api('submitPatroli',p);})
     .then(function(r){
@@ -392,7 +469,7 @@ function kirim(sebagian,tombol){
       }
       noPatroli='';
       ['ttId','segment','mulai','selesai','keterangan','fotoUmum'].forEach(function(f){$(f).value='';});
-      $('temuan').innerHTML='';$('kml').textContent='';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
+      $('temuan').innerHTML='';$('kml').textContent='';$('daftarTL').style.display='none';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
     }).catch(function(e){$('pesan').textContent='❌ '+e.message;})
     .then(function(){tombol.disabled=false;});
 }
@@ -408,6 +485,8 @@ function bacaTemuan(d){
     var el = d.querySelector('.'+c);
     t[c] = el ? el.value : '';
   });
+  var hid = d.querySelector('.idTemuan');
+  if(hid && hid.value) t.idTemuan = hid.value;
   return t;
 }
 
