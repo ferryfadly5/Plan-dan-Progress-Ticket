@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
 <title>Form Patroli Fiber Optik</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -14,6 +14,7 @@ main{max-width:760px;margin:0 auto;padding:12px}
 .kartu{border:1px solid #dde2ea;border-radius:10px;padding:12px;margin-bottom:12px}
 label{display:block;font-weight:bold;font-size:12px;margin-bottom:8px}
 input,select,textarea{width:100%;padding:9px;border:1px solid #dde2ea;border-radius:6px;font-size:16px;margin-top:4px;background:#fff}
+input[readonly]{background:#f5f7fa;color:#555;cursor:not-allowed}
 button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:pointer;background:#e8f0f8;color:#1F4E78}
 .utama{background:#1F4E78;color:#fff;width:100%}
 .dua{display:flex;gap:8px;align-items:flex-end}.dua>*{flex:1;min-width:0}
@@ -35,17 +36,20 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 .daftar-tl b{color:#c0392b}
 .daftar-tl .item{border-top:1px solid #f3c1bb;padding:8px 0;font-size:12px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .daftar-tl .item button{background:#c0392b;color:#fff;padding:6px 10px;font-size:12px}
+.row-pekerjaan{display:flex;gap:6px;align-items:center}
+.row-pekerjaan input{flex:1}
+.row-pekerjaan button{padding:6px 10px;font-size:12px;white-space:nowrap}
 </style>
 </head>
-<body>
+<body autocomplete="off">
 <header><h1>Form Patroli Fiber Optik</h1></header>
-<main>
+<main autocomplete="off">
 <div class="kartu">
-  <label>No TT PMR *<input id="ttId" autocomplete="off"></label>
-  <label>Segment / Nama Jalur *<input id="segment" placeholder="cth: Pasar II Marelan - Tanah Enam Ratus"></label>
+  <label>No TT PMR *<input id="ttId" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="ttId_x"></label>
+  <label>Segment / Nama Jalur *<input id="segment" placeholder="cth: Pasar II Marelan - Tanah Enam Ratus" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="segment_x"></label>
   <div id="kml"></div>
   <div id="peta"></div>
-  <button id="posisi">📍 Posisi Saya</button>
+  <button id="posisi" type="button">📍 Posisi Saya</button>
 </div>
 
 <div id="daftarTL" class="daftar-tl" style="display:none"></div>
@@ -59,7 +63,7 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
   <div style="margin-bottom:10px">
     <span class="field-label">Nama Petugas *</span>
     <div class="custom-dropdown">
-      <input id="petugas" placeholder="Klik atau ketik nama petugas..." autocomplete="off"
+      <input id="petugas" placeholder="Klik atau ketik nama petugas..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="petugas_x"
              onclick="openDD('petugas')" oninput="openDD('petugas')" onblur="ddBlur('petugas')">
       <div id="petugasDropdown" class="custom-options"></div>
     </div>
@@ -67,7 +71,7 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
   <div style="margin-bottom:10px">
     <span class="field-label">Team *</span>
     <div class="custom-dropdown">
-      <input id="team" placeholder="Klik atau ketik team..." autocomplete="off"
+      <input id="team" placeholder="Klik atau ketik team..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="team_x"
              onclick="openDD('team')" oninput="openDD('team')" onblur="ddBlur('team')">
       <div id="teamDropdown" class="custom-options"></div>
     </div>
@@ -75,30 +79,40 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
   <div style="margin-bottom:10px">
     <span class="field-label">Area</span>
     <div class="custom-dropdown">
-      <input id="area" placeholder="Klik atau ketik area..." autocomplete="off"
+      <input id="area" placeholder="Klik atau ketik area..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="area_x"
              onclick="openDD('area')" oninput="openDD('area')" onblur="ddBlur('area')">
       <div id="areaDropdown" class="custom-options"></div>
     </div>
   </div>
-  <label>Jenis Pekerjaan<input id="pekerjaan" value="Patroli"></label>
+
+  <!-- Jenis Pekerjaan default Patroli, terkunci + tombol Ubah -->
+  <label>Jenis Pekerjaan
+    <span class="row-pekerjaan">
+      <input id="pekerjaan" value="Patroli" readonly autocomplete="off" name="pekerjaan_x">
+      <button type="button" id="btnPekerjaan" onclick="togglePekerjaan()">Ubah</button>
+    </span>
+  </label>
+
   <label>
     Foto Kegiatan Patroli (maks 5 foto — ada atau tidak ada temuan)
     <input type="file" id="fotoUmum" accept="image/*" multiple>
   </label>
-  <label>Keterangan<textarea id="keterangan"></textarea></label>
+  <label>Keterangan<textarea id="keterangan" autocomplete="off"></textarea></label>
 </div>
+
 <div id="temuan"></div>
-<button id="tambah">+ Tambah Temuan</button>
+<button id="tambah" type="button">+ Tambah Temuan</button>
 <p style="font-size:12px">
   Jika tidak ada temuan, cukup upload maks 5 foto kegiatan lalu klik <b>Selesai &amp; Simpan Patroli</b>.<br>
   Jika ada temuan, klik <b>+ Tambah Temuan</b> (tiap temuan punya 3 foto: Sebelum, On Progress, Sesudah).<br>
   Untuk <b>Tindak Lanjut</b>: isi Segment, lalu klik tombol <b>Tindak Lanjut</b> pada daftar temuan belum selesai — No TT PMR tidak wajib.
 </p>
-<button id="sebagian" style="width:100%;margin-bottom:8px">💾 Simpan Temuan, Lanjut Patroli</button>
-<button class="utama" id="simpan">Selesai &amp; Simpan Patroli</button>
+<button id="sebagian" type="button" style="width:100%;margin-bottom:8px">💾 Simpan Temuan, Lanjut Patroli</button>
+<button class="utama" id="simpan" type="button">Selesai &amp; Simpan Patroli</button>
 <div id="pesan"></div>
-<button id="hapusDraft" style="margin-top:8px">Kosongkan Form</button>
+<button id="hapusDraft" type="button" style="margin-top:8px">Kosongkan Form</button>
 </main>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/@tmcw/togeojson@5.8.1/dist/togeojson.umd.js"></script>
 <script>
@@ -129,6 +143,13 @@ var jalur=L.featureGroup().addTo(map),saya,kmlUrl='',timer,urut=0,noPatroli='';
 function popup(teks){var d=document.createElement('div');d.textContent=teks;return d;}
 function koordinat(t){var p=String(t).split(',').map(parseFloat);return p.length===2&&!p.some(isNaN)?p:null;}
 function opsi(a){return a.map(function(x){return '<option>'+x+'</option>';}).join('');}
+
+function togglePekerjaan(){
+  var el = $('pekerjaan');
+  var btn = $('btnPekerjaan');
+  if (el.readOnly) { el.readOnly = false; el.focus(); btn.textContent = 'Kunci'; }
+  else { el.readOnly = true; btn.textContent = 'Ubah'; }
+}
 
 function getList(id){
   if(id==='petugas') return DATA_PETUGAS;
@@ -205,6 +226,11 @@ api('getInitData').then(function(d){
     var savedArea = localStorage.getItem('area_patroli');
     if(savedArea && DATA_AREA.indexOf(savedArea)!==-1) $('area').value = savedArea;
   }catch(e){}
+
+  // Pastikan ComboBox kosong jika localStorage tidak ada
+  if (!localStorage.getItem('petugas_patroli')) $('petugas').value = '';
+  if (!localStorage.getItem('team_patroli'))    $('team').value = '';
+  if (!localStorage.getItem('area_patroli'))    $('area').value = '';
 
   try{
     var dr = JSON.parse(localStorage.getItem('draft_patroli'));
@@ -330,7 +356,7 @@ function buatTemuan(isi){
     '<div style="margin-bottom:10px">' +
       '<span class="field-label">Jenis Temuan</span>' +
       '<div class="custom-dropdown">' +
-        '<input class="jenis" id="'+idJenis+'" placeholder="Klik atau ketik jenis temuan..." autocomplete="off">' +
+        '<input class="jenis" id="'+idJenis+'" placeholder="Klik atau ketik jenis temuan..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">' +
         '<div class="custom-options" id="'+idJenis+'Dropdown"></div>' +
       '</div>' +
     '</div>'+
@@ -467,9 +493,40 @@ function kirim(sebagian,tombol){
         noPatroli=r.no;$('temuan').innerHTML='';$('fotoUmum').value='';simpanDraft();
         $('pesan').textContent+=' — silakan lanjut patroli.';return;
       }
+      // ===== RESET LENGKAP SETELAH SIMPAN FINAL =====
       noPatroli='';
-      ['ttId','segment','mulai','selesai','keterangan','fotoUmum'].forEach(function(f){$(f).value='';});
-      $('temuan').innerHTML='';$('kml').textContent='';$('daftarTL').style.display='none';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
+      ['ttId','segment','mulai','selesai','keterangan','fotoUmum','pekerjaan'].forEach(function(f){
+        if ($(f)) $(f).value = '';
+      });
+      ['petugas','team','area'].forEach(function(f){
+        var el = $(f);
+        if (el) { el.value = ''; el.setAttribute('value',''); el.blur(); }
+      });
+      $('pekerjaan').value = 'Patroli';
+      $('pekerjaan').readOnly = true;
+      $('btnPekerjaan').textContent = 'Ubah';
+
+      var n2 = new Date(); n2.setMinutes(n2.getMinutes() - n2.getTimezoneOffset());
+      $('tanggal').value = n2.toISOString().slice(0,10);
+
+      $('temuan').innerHTML = '';
+      $('fotoUmum').value = '';
+      $('kml').textContent = '';
+      $('daftarTL').style.display = 'none';
+      $('daftarTL').innerHTML = '';
+      kmlUrl = '';
+      urut++;
+      jalur.clearLayers();
+      map.setView([3.65, 98.67], 11);
+
+      try { localStorage.removeItem('draft_patroli'); } catch(e){}
+      try {
+        localStorage.removeItem('petugas_patroli');
+        localStorage.removeItem('team_patroli');
+        localStorage.removeItem('area_patroli');
+      } catch(e){}
+
+      toast('✅ Tersimpan! Form dikosongkan.');
     }).catch(function(e){$('pesan').textContent='❌ '+e.message;})
     .then(function(){tombol.disabled=false;});
 }
@@ -500,9 +557,15 @@ document.addEventListener('change',simpanDraft);
 
 $('hapusDraft').onclick=function(){
   if(!confirm('Kosongkan form & hapus draft?')) return;
-  try{localStorage.removeItem('draft_patroli');}catch(e){}
+  try {
+    localStorage.removeItem('draft_patroli');
+    localStorage.removeItem('petugas_patroli');
+    localStorage.removeItem('team_patroli');
+    localStorage.removeItem('area_patroli');
+  } catch(e){}
   location.reload();
 };
+
 var n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());
 $('tanggal').value=n.toISOString().slice(0,10);
 </script>
