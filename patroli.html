@@ -19,25 +19,17 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
 .dua{display:flex;gap:8px;align-items:flex-end}.dua>*{flex:1;min-width:0}
 #peta{height:320px;border-radius:8px;margin-bottom:8px;position:relative;z-index:0}
 #kml,#pesan{font-size:13px;margin:8px 0;font-weight:bold}
-
-/* ===== COMBOBOX ===== */
 .custom-dropdown{position:relative;width:100%}
 .custom-dropdown input{cursor:text}
 .custom-options{
   display:none;position:absolute;top:100%;left:0;right:0;z-index:9999;
   background:#fff;border:1px solid #dde2ea;border-radius:6px;
   max-height:220px;overflow-y:auto;overscroll-behavior:contain;
-  box-shadow:0 4px 12px rgba(0,0,0,.15);
-  -webkit-overflow-scrolling:touch;
+  box-shadow:0 4px 12px rgba(0,0,0,.15);-webkit-overflow-scrolling:touch;
 }
 .custom-options.show{display:block}
-.custom-options div{
-  padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px;
-  user-select:none;-webkit-user-select:none;
-}
-.custom-options div:hover,.custom-options div:active,.custom-options div:focus{
-  background:#e8f0f8;color:#1F4E78;font-weight:bold;outline:none;
-}
+.custom-options div{padding:10px;cursor:pointer;border-bottom:1px solid #f0f0f0;font-size:13px;user-select:none;-webkit-user-select:none}
+.custom-options div:hover,.custom-options div:active,.custom-options div:focus{background:#e8f0f8;color:#1F4E78;font-weight:bold;outline:none}
 .field-label{display:block;font-weight:bold;font-size:12px;margin-bottom:4px}
 </style>
 </head>
@@ -57,7 +49,6 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
     <label>Jam Mulai<input type="time" id="mulai"></label>
     <label>Jam Selesai<input type="time" id="selesai"></label>
   </div>
-
   <div style="margin-bottom:10px">
     <span class="field-label">Nama Petugas *</span>
     <div class="custom-dropdown">
@@ -66,7 +57,6 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
       <div id="petugasDropdown" class="custom-options"></div>
     </div>
   </div>
-
   <div style="margin-bottom:10px">
     <span class="field-label">Team *</span>
     <div class="custom-dropdown">
@@ -75,7 +65,6 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
       <div id="teamDropdown" class="custom-options"></div>
     </div>
   </div>
-
   <div style="margin-bottom:10px">
     <span class="field-label">Area</span>
     <div class="custom-dropdown">
@@ -84,14 +73,19 @@ button{border:0;border-radius:6px;padding:10px 14px;font-weight:bold;cursor:poin
       <div id="areaDropdown" class="custom-options"></div>
     </div>
   </div>
-
   <label>Jenis Pekerjaan<input id="pekerjaan" value="Patroli"></label>
-  <label>Foto Kegiatan Patroli, maks 5 (ada atau tidak ada temuan)<input type="file" id="fotoUmum" accept="image/*" multiple></label>
+  <label>
+    Foto Kegiatan Patroli (maks 5 foto — ada atau tidak ada temuan)
+    <input type="file" id="fotoUmum" accept="image/*" multiple>
+  </label>
   <label>Keterangan<textarea id="keterangan"></textarea></label>
 </div>
 <div id="temuan"></div>
 <button id="tambah">+ Tambah Temuan</button>
-<p style="font-size:12px">Jika tidak ada temuan, langsung simpan. Laporan dicatat sebagai Aman.</p>
+<p style="font-size:12px">
+  Jika tidak ada temuan, cukup upload maks 5 foto kegiatan lalu klik <b>Selesai &amp; Simpan Patroli</b>.<br>
+  Jika ada temuan, klik <b>+ Tambah Temuan</b> (tiap temuan punya 3 foto: Sebelum, On Progress, Sesudah).
+</p>
 <button id="sebagian" style="width:100%;margin-bottom:8px">💾 Simpan Temuan, Lanjut Patroli</button>
 <button class="utama" id="simpan">Selesai &amp; Simpan Patroli</button>
 <div id="pesan"></div>
@@ -112,11 +106,13 @@ var DATA_AREA=DEFAULT_AREA.slice();
 var DATA_JENIS=DEFAULT_JENIS.slice();
 var WARNA={Tinggi:'#c0392b',Sedang:'#e67e22',Rendah:'#f1c40f'};
 
+var MAX_FOTO_UMUM = 5; // maksimal 5 foto kegiatan patroli
+
 function $(id){return document.getElementById(id);}
 function api(action,data){
   return fetch(GAS_URL+'?action='+action,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data||{})})
-    .then(function(r){return r.json();})
-    .then(function(j){if(!j.ok)throw new Error(j.error);return j.data;});
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(j){ if(!j.ok) throw new Error(j.error); return j.data; });
 }
 var map=L.map('peta').setView([3.65,98.67],11);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
@@ -138,11 +134,8 @@ function openDD(id){
   document.querySelectorAll('.custom-options').forEach(function(el){
     if(el.id!==id+'Dropdown') el.classList.remove('show');
   });
-
-  var input = $(id);
-  var dd = $(id+'Dropdown');
+  var input = $(id), dd = $(id+'Dropdown');
   if(!input || !dd) return;
-
   var q = input.value.trim().toLowerCase();
   var list = getList(id);
   var filtered = list.filter(function(x){ return !q || x.toLowerCase().indexOf(q)!==-1; });
@@ -161,16 +154,8 @@ function openDD(id){
   } else {
     filtered.forEach(function(val){
       var div = document.createElement('div');
-      div.setAttribute('role','option');
-      div.tabIndex = 0;
-      div.textContent = val;
-
-      var pick = function(){
-        input.value = val;
-        dd.classList.remove('show');
-        simpanDraft();
-      };
-
+      div.setAttribute('role','option'); div.tabIndex = 0; div.textContent = val;
+      var pick = function(){ input.value = val; dd.classList.remove('show'); simpanDraft(); };
       div.onmousedown = function(e){ e.preventDefault(); pick(); };
       div.onclick = function(e){ e.preventDefault(); pick(); };
       div.onkeydown = function(e){
@@ -207,6 +192,10 @@ api('getInitData').then(function(d){
   try{
     var saved = localStorage.getItem('petugas_patroli');
     if(saved && DATA_PETUGAS.indexOf(saved)!==-1) $('petugas').value = saved;
+    var savedTeam = localStorage.getItem('team_patroli');
+    if(savedTeam && DATA_TEAM.indexOf(savedTeam)!==-1) $('team').value = savedTeam;
+    var savedArea = localStorage.getItem('area_patroli');
+    if(savedArea && DATA_AREA.indexOf(savedArea)!==-1) $('area').value = savedArea;
   }catch(e){}
 
   try{
@@ -259,6 +248,7 @@ $('posisi').onclick=function(){map.locate({enableHighAccuracy:true});};
 
 function kecilkan(file){
   return new Promise(function(ok,gagal){
+    if(file.type.indexOf('image')!==0){ gagal(new Error('File bukan gambar: '+file.name)); return; }
     var img=new Image(),url=URL.createObjectURL(file);
     img.onload=function(){
       var r=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');
@@ -275,10 +265,8 @@ function kecilkan(file){
   });
 }
 
-// ===== TEMUAN + PENGAWASAN =====
 function buatTemuan(isi){
   var d=document.createElement('div');d.className='kartu t';
-
   var idJenis = 'jenis_' + Math.random().toString(36).slice(2,8);
   d.innerHTML =
     '<div style="margin-bottom:10px">' +
@@ -309,7 +297,6 @@ function buatTemuan(isi){
   var jenisDD = d.querySelector('#'+idJenis+'Dropdown');
   var awasBox = d.querySelector('.awas');
 
-  // PERBAIKAN: fungsi aturAwas didefinisikan di awal agar bisa dipanggil dari mana saja
   function aturAwas(){
     var v = String(jenisInput.value || '').toLowerCase();
     var show = (v.indexOf('galian') !== -1) || (v.indexOf('pohon') !== -1);
@@ -335,7 +322,7 @@ function buatTemuan(isi){
         var pick = function(){
           jenisInput.value = val;
           jenisDD.classList.remove('show');
-          aturAwas();         // <-- PENTING: panggil aturAwas saat item dipilih
+          aturAwas();
           simpanDraft();
         };
         div.onmousedown = function(e){ e.preventDefault(); pick(); };
@@ -347,14 +334,9 @@ function buatTemuan(isi){
   }
 
   jenisInput.addEventListener('click', openJenisDD);
-  jenisInput.addEventListener('input', function(){
-    openJenisDD();
-    aturAwas();              // <-- PENTING: saat ketik manual juga cek
-  });
-  jenisInput.addEventListener('change', aturAwas); // <-- cadangan
-  jenisInput.addEventListener('blur', function(){
-    setTimeout(function(){ jenisDD.classList.remove('show'); }, 250);
-  });
+  jenisInput.addEventListener('input', function(){ openJenisDD(); aturAwas(); });
+  jenisInput.addEventListener('change', aturAwas);
+  jenisInput.addEventListener('blur', function(){ setTimeout(function(){ jenisDD.classList.remove('show'); }, 250); });
 
   [].forEach.call(d.querySelectorAll('[data-ke]'),function(b){
     b.onclick=function(){
@@ -363,11 +345,10 @@ function buatTemuan(isi){
     };
   });
 
-  // Isi nilai restore (draft) lalu panggil aturAwas
   KOLOM.forEach(function(c){
     if(isi && isi[c] && d.querySelector('.'+c)) d.querySelector('.'+c).value = isi[c];
   });
-  aturAwas();                // <-- PENTING: panggil saat restore draft
+  aturAwas();
 
   d.querySelector('.hapus').onclick=function(){d.remove();simpanDraft();};
   d.querySelector('.ambil').onclick=function(){
@@ -397,19 +378,21 @@ function kirim(sebagian,tombol){
     })).then(function(){return t;});
   })).then(function(list){
     p.temuan=list;
-    return Promise.all([].slice.call($('fotoUmum').files,0,5).map(kecilkan));
+    // FOTO UMUM: maksimal 5
+    return Promise.all([].slice.call($('fotoUmum').files,0,MAX_FOTO_UMUM).map(kecilkan));
   }).then(function(f){p.fotoUmum=f;return api('submitPatroli',p);})
     .then(function(r){
-      $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram;
+      $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram+(r.slideUrl?' | Slide: '+r.slideUrl:'');
       try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
+      try{localStorage.setItem('team_patroli',p.team);}catch(e){}
+      try{localStorage.setItem('area_patroli',p.area);}catch(e){}
       if(sebagian){
         noPatroli=r.no;$('temuan').innerHTML='';$('fotoUmum').value='';simpanDraft();
         $('pesan').textContent+=' — silakan lanjut patroli.';return;
       }
       noPatroli='';
-      ['segment','mulai','selesai','keterangan','fotoUmum'].forEach(function(f){$(f).value='';});
+      ['ttId','segment','mulai','selesai','keterangan','fotoUmum'].forEach(function(f){$(f).value='';});
       $('temuan').innerHTML='';$('kml').textContent='';kmlUrl='';urut++;jalur.clearLayers();simpanDraft();
-      try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
     }).catch(function(e){$('pesan').textContent='❌ '+e.message;})
     .then(function(){tombol.disabled=false;});
 }
@@ -437,6 +420,7 @@ document.addEventListener('input',simpanDraft);
 document.addEventListener('change',simpanDraft);
 
 $('hapusDraft').onclick=function(){
+  if(!confirm('Kosongkan form & hapus draft?')) return;
   try{localStorage.removeItem('draft_patroli');}catch(e){}
   location.reload();
 };
