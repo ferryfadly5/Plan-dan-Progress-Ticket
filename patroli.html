@@ -136,8 +136,28 @@ function api(action,data){
     .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
     .then(function(j){ if(!j.ok) throw new Error(j.error); return j.data; });
 }
+
+/* ====== PETA + PILIHAN PETA JALAN / SATELIT ====== */
 var map=L.map('peta').setView([3.65,98.67],11);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
+
+// Layer Peta Jalan (OpenStreetMap)
+var petaJalan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'&copy; OpenStreetMap'
+}).addTo(map);
+
+// Layer Satelit (Esri World Imagery)
+var petaSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+  attribution:'Tiles &copy; Esri'
+});
+
+// Kontrol pilihan di pojok kanan atas
+var baseMaps = {
+  "Peta Jalan": petaJalan,
+  "Satelit": petaSatelit
+};
+L.control.layers(baseMaps, null, { position: 'topright' }).addTo(map);
+/* ================================================= */
+
 var jalur=L.featureGroup().addTo(map),saya,kmlUrl='',timer,urut=0,noPatroli='';
 
 function popup(teks){var d=document.createElement('div');d.textContent=teks;return d;}
