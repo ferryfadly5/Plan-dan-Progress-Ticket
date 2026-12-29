@@ -42,8 +42,23 @@ var GAS_URL='https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88
 var FOLDER='https://drive.google.com/drive/folders/1YccK6ti_6fgJsC4bxIc_1-NfCPmdzYRF';
 var WARNA={'Open':'#c0392b','On Progress':'#e67e22','Closed':'#1e8e4e'};
 
+/* ===== PETA + PILIHAN PETA JALAN / SATELIT ===== */
 var map=L.map('map').setView([3.65,98.67],11);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
+
+var petaJalan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'&copy; OpenStreetMap'
+}).addTo(map);
+
+var petaSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+  attribution:'Tiles &copy; Esri'
+});
+
+L.control.layers({
+  "Peta Jalan": petaJalan,
+  "Satelit": petaSatelit
+}, null, { position: 'topright' }).addTo(map);
+/* ================================================= */
+
 var titikGroup=L.layerGroup().addTo(map), jalur=L.featureGroup().addTo(map);
 var semua=[];
 
