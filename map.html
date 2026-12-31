@@ -91,6 +91,7 @@ L.control.layers({"Peta Jalan":petaJalan,"Satelit":petaSatelit},null,{position:'
 var titikGroup=L.layerGroup().addTo(map), jalur=L.featureGroup().addTo(map);
 var semua=[];
 var markerByKey={};
+var currentStatus='ALL', currentSubject='all';
 
 function $(id){return document.getElementById(id);}
 function info(t){$('info').textContent=t;}
@@ -140,10 +141,10 @@ function popupHtml(p){
   return html;
 }
 
-function titik(status){
+function titik(status, subj){
   titikGroup.clearLayers();
   markerByKey={};
-  semua.filter(function(p){return status==='ALL'||p.status===status;}).forEach(function(p){
+  semua.filter(function(p){return (status==='ALL'||p.status===status) && (subj==='all'||p.issue===subj);}).forEach(function(p){
     var warna=WARNA[p.status]||'#1e8e4e';
     var key=p.ttId+'|'+p.lat+','+p.lng;
     var m=L.circleMarker([p.lat,p.lng],{radius:9,fillColor:warna,color:'#fff',weight:2,fillOpacity:.9})
@@ -151,6 +152,21 @@ function titik(status){
       .addTo(titikGroup);
     markerByKey[key]=m;
   });
+}
+
+function applyFilters(){
+  titik(currentStatus, currentSubject);
+  renderDaftar();
+}
+
+function setSubjectFromUrl(){
+  var subj=new URLSearchParams(location.search).get('subject')||'';
+  currentSubject=subj||'all';
+  var sel=$('fsubj2');
+  var opt=Array.prototype.slice.call(sel.options).filter(function(o){return o.value===currentSubject;})[0];
+  if(!opt && currentSubject!=='all') opt=new Option(currentSubject,currentSubject);
+  if(opt && opt.parentNode!==sel) sel.appendChild(opt);
+  sel.value=currentSubject;
 }
 
 function renderDaftar(){
@@ -194,11 +210,12 @@ document.querySelectorAll('.f').forEach(function(b){
     document.querySelectorAll('.f').forEach(function(x){x.classList.remove('active');});
     b.classList.add('active');
     $('fstatus').value=b.dataset.s;
-    titik(b.dataset.s); renderDaftar();
+    currentStatus=b.dataset.s;
+    applyFilters();
   };
 });
-$('fstatus').addEventListener('change',renderDaftar);
-$('fsubj2').addEventListener('change',renderDaftar);
+$('fstatus').addEventListener('change',function(){ currentStatus=$('fstatus').value; applyFilters(); });
+$('fsubj2').addEventListener('change',function(){ currentSubject=$('fsubj2').value; applyFilters(); });
 
 /* ===== JALUR KML ===== */
 function tambah(teks,nama,warna){
@@ -253,15 +270,16 @@ $('file').onchange=function(){
 /* ===== MUAT DATA ===== */
 function muatData(){
   if(new URLSearchParams(location.search).get('demo')==='1'){
-    semua=DEMO; isiFilterSegmen(); titik('ALL'); renderDaftar();
+    semua=DEMO; isiFilterSegmen(); setSubjectFromUrl(); applyFilters();
     info('Data contoh (demo)');
     return;
   }
   api({action:'getMapData'}).then(function(d){
     semua=d||[];
     isiFilterSegmen();
-    titik(document.querySelector('.f.active').dataset.s);
-    renderDaftar();
+    setSubjectFromUrl();
+    applyFilters();
+    info(currentSubject==='all' ? 'Data dimuat' : 'Data segmen: '+currentSubject);
   }).catch(function(e){info('❌ Gagal memuat titik: '+e.message);});
 }
 muatData();
