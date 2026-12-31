@@ -515,6 +515,7 @@ function renderKmlPreview(state, name, pct) {
   var box = $('kmlPreview');
   if (!state) { box.style.display = 'none'; return; }
   box.className = 'kml-box ' + state;
+    box.style.display = '';
   if (state === 'searching') {
     box.innerHTML = '⏳ Mencari file KML/KMZ otomatis...';
   } else if (state === 'found') {
