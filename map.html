@@ -1,23 +1,37 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Peta Trace Gangguan & Jalur Kabel FO</title>
+<title>Peta Trace Tikor &amp; Jalur Kabel (revisi)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-html,body{margin:0;height:100%;font-family:Arial,sans-serif}
-body{display:flex;flex-direction:column;height:100vh;height:100dvh}
-header{background:#1F4E78;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-header h1{margin:0;font-size:16px}
-header a{background:#fff;color:#1F4E78;text-decoration:none;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:bold;white-space:nowrap}
-.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:#f4f6f9;font-size:12px}
-.bar button,.bar label{border:1px solid #ccc;background:#fff;border-radius:16px;padding:5px 10px;font-size:12px;cursor:pointer}
-.bar button.active{background:#1F4E78;color:#fff}
-#info{width:100%;color:#444}
-#map{flex:1;min-height:0}
-.legend{background:#fff;padding:6px 9px;border-radius:6px;font-size:11px;line-height:1.7}
-.saya{background:#fff;border:2px solid #1a73e8;color:#1a73e8;border-radius:20px;padding:8px 12px;font-weight:bold}
+  html,body{margin:0;height:100%;font-family:Arial,sans-serif}
+  body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+  header{background:#1F4E78;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  header h1{margin:0;font-size:16px}
+  header a{background:#fff;color:#1F4E78;text-decoration:none;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:bold;white-space:nowrap}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:#f4f6f9;font-size:12px}
+  .bar button,.bar label{border:1px solid #ccc;background:#fff;border-radius:16px;padding:5px 10px;font-size:12px;cursor:pointer}
+  .bar button.active{background:#1F4E78;color:#fff}
+  .bar select{border:1px solid #ccc;border-radius:16px;padding:5px 8px;font-size:12px;max-width:220px}
+  #info{width:100%;color:#444}
+  #map{flex:1;min-height:0}
+  .legend{background:#fff;padding:6px 9px;border-radius:6px;font-size:11px;line-height:1.7}
+  .saya{background:#fff;border:2px solid #1a73e8;color:#1a73e8;border-radius:20px;padding:8px 12px;font-weight:bold}
+  #panel{
+    position:absolute;top:10px;left:10px;z-index:1000;width:320px;max-height:calc(100% - 150px);
+    background:#fff;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden;
+  }
+  #panel h2{margin:0;padding:10px 12px;font-size:14px;background:#1F4E78;color:#fff}
+  #panel .filters{display:flex;gap:6px;padding:8px 10px;flex-wrap:wrap;border-bottom:1px solid #eee}
+  #panel .filters select{border:1px solid #ccc;border-radius:12px;padding:4px 6px;font-size:12px}
+  #daftar{list-style:none;margin:0;padding:0;overflow:auto}
+  #daftar li{padding:8px 10px;border-bottom:1px solid #eee;cursor:pointer;font-size:12px}
+  #daftar li:hover{background:#eef4fb}
+  #daftar .m{color:#555}
+  #daftar .st{font-weight:bold}
+  .stOpen{color:#c0392b}.stOn Progress{color:#d35400}.stClosed{color:#1e8e4e}
 </style>
 </head>
 <body>
@@ -30,7 +44,18 @@ header a{background:#fff;color:#1F4E78;text-decoration:none;padding:6px 10px;bor
   <label>📂 Buka KML/KMZ<input type="file" id="file" accept=".kml,.kmz" hidden></label>
   <button id="master">🔄 Jalur Master</button>
   <button id="hapus">✕ Hapus Jalur</button>
+  <button id="refresh">🔄 Refresh data</button>
+  <label for="fsubj">Segmen:</label>
+  <select id="fsubj"><option value="all">Semua</option></select>
   <span id="info">Memuat data...</span>
+</div>
+<div id="panel">
+  <h2>Riwayat Tikor</h2>
+  <div class="filters">
+    <select id="fstatus"><option value="ALL">Semua status</option><option value="Open">Open</option><option value="On Progress">On Progress</option><option value="Closed">Closed</option></select>
+    <select id="fsubj2"><option value="all">Semua segmen</option></select>
+  </div>
+  <ul id="daftar"></ul>
 </div>
 <div id="map"></div>
 
@@ -42,25 +67,30 @@ var GAS_URL='https://script.google.com/macros/s/AKfycbyMStnhf5tDFd9frQYOcurUYM88
 var FOLDER='https://drive.google.com/drive/folders/1YccK6ti_6fgJsC4bxIc_1-NfCPmdzYRF';
 var WARNA={'Open':'#c0392b','On Progress':'#e67e22','Closed':'#1e8e4e'};
 
-/* ===== PETA + PILIHAN PETA JALAN / SATELIT ===== */
-var map=L.map('map').setView([3.65,98.67],11);
+/* ===== DATA DEMO untuk menguji tampilan (bukan untuk produksi) ===== */
+var DEMO = [
+  { ttId:'TEST-0001', issue:'NIX Medan – KM 15', status:'Open', kategori:'VANDALISME', pic:'Budi',
+    problem:'Core down di KM 15', slideUrl:'', kmlUrl:'', lat:3.572393, lng:98.699059,
+    mulai:'2026-12-10 09:15', durasi:'01:00:00', mttr:'00:45:00', km:15 },
+  { ttId:'TEST-0002', issue:'NIX Medan – KM 15', status:'Closed', kategori:'POWER', pic:'Rudi',
+    problem:'Core down di KM 15, pulih', slideUrl:'', kmlUrl:'', lat:3.5725, lng:98.6992,
+    mulai:'2026-12-28 14:00', durasi:'02:30:00', mttr:'01:10:00', km:15 },
+  { ttId:'TEST-0003', issue:'NIX Medan – KM 15', status:'Closed', kategori:'POWER', pic:'Budi',
+    problem:'Tikor di KM 15', slideUrl:'', kmlUrl:'', lat:3.572393, lng:98.699059,
+    mulai:'2026-12-30 09:15', durasi:'00:45:00', mttr:'00:20:00', km:15 },
+  { ttId:'TEST-0004', issue:'NIX Medan – KM 62', status:'On Progress', kategori:'FORCE MAJEUR', pic:'Sari',
+    problem:'Jalur kabel terpotong', slideUrl:'', kmlUrl:'', lat:3.6150, lng:98.6600,
+    mulai:'2026-12-29 08:00', durasi:'', mttr:'', km:62 }
+];
 
-var petaJalan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-  attribution:'&copy; OpenStreetMap'
-}).addTo(map);
-
-var petaSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
-  attribution:'Tiles &copy; Esri'
-});
-
-L.control.layers({
-  "Peta Jalan": petaJalan,
-  "Satelit": petaSatelit
-}, null, { position: 'topright' }).addTo(map);
-/* ================================================= */
+var map=L.map('map').setView([3.60,98.68],11);
+var petaJalan = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap'}).addTo(map);
+var petaSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles &copy; Esri'});
+L.control.layers({"Peta Jalan":petaJalan,"Satelit":petaSatelit},null,{position:'topright'}).addTo(map);
 
 var titikGroup=L.layerGroup().addTo(map), jalur=L.featureGroup().addTo(map);
 var semua=[];
+var markerByKey={};
 
 function $(id){return document.getElementById(id);}
 function info(t){$('info').textContent=t;}
@@ -70,6 +100,105 @@ function api(param){
     .then(function(r){return r.json();})
     .then(function(j){if(!j.ok)throw new Error(j.error);return j.data;});
 }
+
+function fmtDateTime(v){
+  if(!v) return '-';
+  var s=String(v);
+  if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s.replace('T',' ').slice(0,16);
+  return s;
+}
+
+/* ===== TITIK ===== */
+function popupHtml(p){
+  var rows=[
+    ['TT',p.ttId||'-'],
+    ['Segmen/Subjek',p.issue||'-'],
+    ['Status',p.status||'-'],
+    ['Kategori',p.kategori||'-'],
+    ['PIC',p.pic||'-'],
+    ['Mulai',fmtDateTime(p.mulai)],
+    ['KM',p.km!=null?p.km:'-'],
+    ['MTTR',p.mttr||'-'],
+    ['Durasi',p.durasi||'-']
+  ];
+  var html='<div>';
+  rows.forEach(function(r){html+='<b>'+aman(r[0])+':</b> '+aman(r[1])+'<br>';});
+  if(p.problem) html+='<br><b>Problem:</b><br>'+aman(p.problem);
+  if(p.slideUrl && /^https:\/\//.test(p.slideUrl))
+    html+='<br><a target="_blank" href="'+aman(p.slideUrl)+'">📊 Laporan Slides</a>';
+  html+='<br><a target="_blank" href="https://www.google.com/maps?q='+p.lat+','+p.lng+'">🧭 Navigasi Google Maps</a>';
+
+  var riwayat=semua.filter(function(x){
+    return x.issue && x.issue===p.issue && x.ttId!==p.ttId;
+  });
+  if(riwayat.length){
+    html+='<br><b>Riwayat segmen ini:</b>';
+    riwayat.forEach(function(x){
+      html+='<br>• '+aman(x.ttId)+' — '+aman(x.status)+' — '+aman(fmtDateTime(x.mulai));
+    });
+  }
+  return html;
+}
+
+function titik(status){
+  titikGroup.clearLayers();
+  markerByKey={};
+  semua.filter(function(p){return status==='ALL'||p.status===status;}).forEach(function(p){
+    var warna=WARNA[p.status]||'#1e8e4e';
+    var key=p.ttId+'|'+p.lat+','+p.lng;
+    var m=L.circleMarker([p.lat,p.lng],{radius:9,fillColor:warna,color:'#fff',weight:2,fillOpacity:.9})
+      .bindPopup(popupHtml(p))
+      .addTo(titikGroup);
+    markerByKey[key]=m;
+  });
+}
+
+function renderDaftar(){
+  var st=$('fstatus').value;
+  var subj=$('fsubj2').value;
+  var list=$('daftar');
+  list.innerHTML='';
+  var rows=semua.filter(function(p){
+    return (st==='ALL'||p.status===st) && (subj==='all'||p.issue===subj);
+  });
+  if(!rows.length){list.innerHTML='<li>Belum ada data untuk filter ini.</li>';return;}
+  rows.forEach(function(p){
+    var li=document.createElement('li');
+    var warna=WARNA[p.status]||'#1e8e4e';
+    li.innerHTML='<b>'+aman(p.issue||'-')+'</b><br>'+
+      '<span class="m">'+aman(p.ttId)+' · <span class="st" style="color:'+warna+'">'+aman(p.status)+'</span></span><br>'+
+      '<span class="m">'+aman(fmtDateTime(p.mulai))+' · KM '+aman(p.km!=null?p.km:'-')+'</span>';
+    li.onclick=function(){
+      var key=p.ttId+'|'+p.lat+','+p.lng;
+      map.setView([p.lat,p.lng],17);
+      if(markerByKey[key]) markerByKey[key].openPopup();
+    };
+    list.appendChild(li);
+  });
+}
+
+function isiFilterSegmen(){
+  var subj=$('fsubj');
+  var list=$('fsubj2');
+  var uniq={};
+  semua.forEach(function(p){ if(p.issue) uniq[p.issue]=true; });
+  var arr=Object.keys(uniq).sort();
+  subj.innerHTML=''; list.innerHTML='';
+  subj.appendChild(new Option('Semua','all'));
+  list.appendChild(new Option('Semua segmen','all'));
+  arr.forEach(function(s){subj.appendChild(new Option(s,s));list.appendChild(new Option(s,s));});
+}
+
+document.querySelectorAll('.f').forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll('.f').forEach(function(x){x.classList.remove('active');});
+    b.classList.add('active');
+    $('fstatus').value=b.dataset.s;
+    titik(b.dataset.s); renderDaftar();
+  };
+});
+$('fstatus').addEventListener('change',renderDaftar);
+$('fsubj2').addEventListener('change',renderDaftar);
 
 /* ===== JALUR KML ===== */
 function tambah(teks,nama,warna){
@@ -106,6 +235,7 @@ function jalurMaster(){
   }).catch(function(e){info('❌ Gagal memuat folder master: '+e.message);});
 }
 $('master').onclick=jalurMaster;
+$('refresh').onclick=function(){ info('Memuat ulang data...'); muatData(); };
 $('hapus').onclick=function(){jalur.clearLayers();info('Jalur dihapus');};
 $('file').onchange=function(){
   var f=this.files[0];if(!f)return;
@@ -120,37 +250,21 @@ $('file').onchange=function(){
   this.value='';
 };
 
-/* ===== TITIK TIKET ===== */
-function titik(status){
-  titikGroup.clearLayers();
-  semua.filter(function(p){return status==='ALL'||p.status===status;}).forEach(function(p){
-    var warna=WARNA[p.status]||'#1e8e4e';
-    var box=document.createElement('div');
-    box.innerHTML='<b>'+aman(p.label)+'</b><br>'+aman(p.status)+' '+aman(p.kategori)+
-      '<br><b>Subject:</b> '+aman(p.issue)+'<br><b>PIC:</b> '+aman(p.pic)+
-      '<br><a target="_blank" href="https://www.google.com/maps?q='+p.lat+','+p.lng+'">🧭 Navigasi Google Maps</a>';
-    if(/^https:\/\//.test(p.slideUrl)){
-      box.insertAdjacentHTML('beforeend','<br><a target="_blank" href="'+aman(p.slideUrl).replace(/"/g,'&quot;')+'">📊 Laporan Slides</a>');
-    }
-    if(p.kmlUrl){
-      var b=document.createElement('button');
-      b.textContent='🛣️ Tampilkan Jalur TT Ini';
-      b.onclick=function(){jalurTiket({action:'getKmlData',url:p.kmlUrl});};
-      box.appendChild(document.createElement('br'));box.appendChild(b);
-    }
-    L.circleMarker([p.lat,p.lng],{radius:9,fillColor:warna,color:'#fff',weight:2,fillOpacity:.9})
-      .bindPopup(box).addTo(titikGroup);
-  });
+/* ===== MUAT DATA ===== */
+function muatData(){
+  if(new URLSearchParams(location.search).get('demo')==='1'){
+    semua=DEMO; isiFilterSegmen(); titik('ALL'); renderDaftar();
+    info('Data contoh (demo)');
+    return;
+  }
+  api({action:'getMapData'}).then(function(d){
+    semua=d||[];
+    isiFilterSegmen();
+    titik(document.querySelector('.f.active').dataset.s);
+    renderDaftar();
+  }).catch(function(e){info('❌ Gagal memuat titik: '+e.message);});
 }
-document.querySelectorAll('.f').forEach(function(b){
-  b.onclick=function(){
-    document.querySelectorAll('.f').forEach(function(x){x.classList.remove('active');});
-    b.classList.add('active');titik(b.dataset.s);
-  };
-});
-api({action:'getMapData'}).then(function(d){
-  semua=d||[];titik(document.querySelector('.f.active').dataset.s);
-}).catch(function(e){info('❌ Gagal memuat titik: '+e.message);});
+muatData();
 
 /* ===== POSISI SAYA ===== */
 var saya,lingkar,geser=false,tombol=L.control({position:'topright'});
@@ -168,7 +282,7 @@ tombol.addTo(map);
 map.on('locationfound',function(e){
   if(!saya){
     lingkar=L.circle(e.latlng,{radius:e.accuracy,weight:1,interactive:false}).addTo(map);
-    saya=L.circleMarker(e.latlng,{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1})
+    saya=L.circleMarker([e.latlng.lat,e.latlng.lng],{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1})
       .bindPopup('Posisi Anda').addTo(map);
   }
   saya.setLatLng(e.latlng);lingkar.setLatLng(e.latlng).setRadius(e.accuracy);
