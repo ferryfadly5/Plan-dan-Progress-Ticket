@@ -29,10 +29,12 @@
     photos = []; renderThumbs();
     addRow(); recalc(); updateSaveBtn();
     clearTimeout(saveStateDebounced._t);
+    try { if (typeof clearState === 'function') clearState(); } catch (e) {}
+    try { localStorage.removeItem('tt_aktif'); } catch (e) {}
   }
 
-  // Belum tersimpan lalu ditinggal ke jendela lain: kosongkan saat kembali.
-  var BATAS_MENIT = 5;   // lama boleh ditinggal (buka peta, kamera, WhatsApp)
+  // Maksimal lama form boleh ditinggal tanpa terhapus.
+  var BATAS_MENIT = 60;
   var pergi = 0;
 
   function sudahTersimpan() {
@@ -47,6 +49,8 @@
     var lama = pergi && Date.now() - pergi > BATAS_MENIT * 60000;
     pergi = 0;
     if (lama && !saving && !sudahTersimpan()) {
+      var ya = confirm('Form belum disimpan lebih dari ' + BATAS_MENIT + ' menit.\n\nKosongkan form dan draft sekarang? Klik Batal kalau mau tetap isi.');
+      if (!ya) return;
       kosongkanForm();
       $('msg').style.display = 'none';
     }
