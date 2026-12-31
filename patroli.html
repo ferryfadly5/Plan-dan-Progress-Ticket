@@ -477,7 +477,7 @@ $('tambah').onclick=function(){buatTemuan();simpanDraft();};
 
 function kirim(sebagian,tombol){
   if(sebagian&&!document.querySelector('.t')){$('pesan').textContent='❌ Tambahkan temuan dulu.';return;}
-  var p={kmlUrl:kmlUrl,no:noPatroli,lanjutan:!!noPatroli};
+  var p={kmlUrl:kmlUrl,no:noPatroli,lanjutan:sebagian};
   UMUM.forEach(function(f){p[f]=$(f).value.trim();});
 
   var adaTL = document.querySelector('.idTemuan');
@@ -505,6 +505,7 @@ function kirim(sebagian,tombol){
     return Promise.all([].slice.call($('fotoUmum').files,0,MAX_FOTO_UMUM).map(kecilkan));
   }).then(function(f){p.fotoUmum=f;return api('submitPatroli',p);})
     .then(function(r){
+      if(r.ok===false)throw new Error(r.message); // gagal: isian jangan dikosongkan
       $('pesan').textContent='✅ Tersimpan: '+r.no+' | Telegram: '+r.telegram+(r.slideUrl?' | Slide: '+r.slideUrl:'');
       try{localStorage.setItem('petugas_patroli',p.petugas);}catch(e){}
       try{localStorage.setItem('team_patroli',p.team);}catch(e){}
