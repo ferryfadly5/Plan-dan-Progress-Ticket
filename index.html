@@ -738,22 +738,6 @@ $('startTime').addEventListener('change', function () {
   }
 });
 
-function tombolSekarang(inp) {
-  var b = document.createElement('button');
-  b.type = 'button'; b.className = 'btn-light'; b.textContent = '🕒 Sekarang';
-  b.style.cssText = 'margin-top:4px;padding:6px 10px;font-size:12px';
-  b.onclick = function () {
-    if (inp.readOnly) { toast('Waktu ini sudah terkunci.'); return; }
-    var n = new Date(); n.setMinutes(n.getMinutes() - n.getTimezoneOffset());
-    var iso = n.toISOString();
-    inp.value = inp.type === 'time' ? iso.slice(11, 16) : iso.slice(0, 16);
-    inp.dispatchEvent(new Event('input', { bubbles: true }));
-    inp.dispatchEvent(new Event('change', { bubbles: true }));
-  };
-  inp.insertAdjacentElement('afterend', b);
-}
-tombolSekarang($('restoredTime'));
-
 function addRow() {
   var wrap = $('actions');
   var rows = wrap.querySelectorAll('.action');
@@ -776,7 +760,7 @@ function addRow() {
     '<div class="row">' +
       '<div><label>Tanggal</label><input type="date" class="a-date" value="' + date + '"></div>' +
       '<div><label>Mulai</label><input type="time" class="a-start" value="' + start + '"></div>' +
-      '<div><label>Selesai</label><input type="time" class="a-end"></div>' +
+      '<div><label>Selesai (boleh kosong)</label><input type="time" class="a-end"></div>' +
       '<div class="dcell"><label>Durasi</label><span class="pill a-dur">0 menit</span></div>' +
       '<div style="display:flex;gap:8px;align-items:end">' +
         '<label class="chk"><input type="checkbox" class="a-hold"> Hold</label>' +
@@ -787,8 +771,6 @@ function addRow() {
       '<div class="custom-options a-opts" role="listbox"></div></div>';
   wrap.appendChild(div);
   attachActionSuggest(div);
-  tombolSekarang(div.querySelector('.a-start'));
-  tombolSekarang(div.querySelector('.a-end'));
   div.addEventListener('input', function(){ recalc(); saveStateDebounced(); });
   div.addEventListener('change', function(){ recalc(); saveStateDebounced(); });
   recalc();
@@ -885,14 +867,14 @@ function save() {
   document.querySelectorAll('#actions .action').forEach(function (a) {
     var d = a.querySelector('.a-date').value, s = a.querySelector('.a-start').value,
         e = a.querySelector('.a-end').value, hold = a.querySelector('.a-hold').checked, desc = a.querySelector('.a-desc').value;
-    if (d && s && e) actions.push({ date: d, start: s, end: e, hold: hold, desc: desc });
+    if (d && s && (e || desc.trim())) actions.push({ date: d, start: s, end: e, hold: hold, desc: desc });
   });
   // Action boleh kosong, tetapi langkah yang sudah diketik harus lengkap agar tidak hilang
   var belumLengkap = [].some.call(document.querySelectorAll('#actions .action'), function (a) {
     var isi = function (c) { return a.querySelector(c).value.trim(); };
-    return (isi('.a-desc') || isi('.a-end')) && !(isi('.a-date') && isi('.a-start') && isi('.a-end'));
+    return (isi('.a-desc') || isi('.a-end')) && !(isi('.a-date') && isi('.a-start'));
   });
-  if (belumLengkap) { showMsg('err', 'Lengkapi tanggal, jam Mulai, dan jam Selesai pada Action yang diisi.'); return; }
+  if (belumLengkap) { showMsg('err', 'Isi tanggal dan jam Mulai pada Action yang diisi.'); return; }
 
   var photoPayloads = photos.map(function (ph) {
     var parts = ph.dataUrl.split(',');
